@@ -3,571 +3,590 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Charles Zhang, software engineering student at UBC. Backend performance, developer tools and AI projects.">
-<style>html{color-scheme:dark}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<meta name="description" content="Charles Zhang, software engineering student at UBC. A small star system of the things I have built.">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}</style>
 <title>Charles Zhang</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Public+Sans:ital,wght@0,400;0,600;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Chakra+Petch:wght@500;600&family=Public+Sans:wght@400;600&display=swap">
 <style>
-/* Layout: the hero is a hangar. Intro on the left, a 3D gallery of four exhibits on the right
-   (one per piece of work); clicking an exhibit flies the camera to it and opens its details
-   in the panel under the stage. Below the hero, a plain reading column for recruiters.
-   Deliberately single dark theme: deep space. */
+/* Layout: the whole screen is a small star system. Three worlds orbit a star, one per project,
+   and my ship (Deep Space's generator) flies to whichever world you pick. The name sits top left,
+   a dock of destinations along the bottom, and a glass panel opens beside the world you visit.
+   Boldness lives in the flight; the type and panels stay quiet. Single dark theme by design. */
 :root {
   color-scheme: dark;
-  --bg: #0C1226;
-  --bg-2: #121a35;
-  --panel: #151e3d;
-  --ink: #E7EBF6;
-  --muted: #929BBA;
-  --rule: #263157;
-  --signal: #F2C14E;
-  --thruster: #63D2C6;
-  --display: "Chakra Petch", "Eurostile", "Segoe UI", sans-serif;
+  --void: #060A19;
+  --ink: #E8ECF7;
+  --muted: #8E97B7;
+  --glass: rgba(14, 21, 46, 0.72);
+  --edge: rgba(120, 150, 220, 0.22);
+  --star: #FFC86B;
+  --teal: #63D2C6;
+  --violet: #A08BFF;
+  --amber: #F2C14E;
+  --name: "Michroma", "Eurostile", "Segoe UI", sans-serif;
+  --ui: "Chakra Petch", "Segoe UI", sans-serif;
   --body: "Public Sans", "Helvetica Neue", Arial, sans-serif;
 }
 * { box-sizing: border-box; }
-html { background: var(--bg); }
-body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
-a { color: var(--signal); text-underline-offset: 3px; text-decoration-thickness: 1px; }
-a:hover { text-decoration-thickness: 2px; }
-a:focus-visible, button:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; border-radius: 3px; }
-h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
-p { margin: 0; }
-code { font-size: 0.92em; color: var(--thruster); }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; background: var(--void); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+a { color: var(--ink); text-decoration-color: var(--teal); text-underline-offset: 3px; }
+a:hover { color: var(--teal); }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; border-radius: 4px; }
 
-.wrap { max-width: 1160px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#app { position: fixed; inset: 0; }
+#space { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
-/* Hero */
-.hero {
-  background: radial-gradient(120% 90% at 72% 35%, var(--bg-2) 0%, var(--bg) 70%);
-  margin-top: calc(-1 * env(safe-area-inset-top, 0px));
-  padding-top: env(safe-area-inset-top, 0px);
-  border-bottom: 1px solid var(--rule);
+.id {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 28px);
+  left: max(28px, calc(env(safe-area-inset-left, 0px) + 16px));
+  max-width: 400px; display: grid; gap: 12px; pointer-events: none;
 }
-.hero-inner { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 32px; align-items: start; padding-block: 48px 40px; }
-.intro { display: grid; gap: 18px; max-width: 440px; padding-top: 24px; }
-h1 { font-size: clamp(2.8rem, 6vw, 4.4rem); line-height: 0.95; font-weight: 700; letter-spacing: -0.01em; }
-.lede { font-size: 1.2rem; line-height: 1.45; }
-.meta { color: var(--muted); }
-.links { display: flex; flex-wrap: wrap; gap: 10px 22px; font-weight: 600; }
+.id h1 { margin: 0; font-family: var(--name); font-weight: 400; font-size: clamp(1.35rem, 3.1vw, 2.2rem); line-height: 1.15; letter-spacing: 0.02em; }
+.id p { margin: 0; color: var(--muted); max-width: 34ch; }
+.id .links { display: flex; gap: 18px; font-family: var(--ui); font-weight: 600; pointer-events: auto; }
 
-.gallery { display: grid; gap: 14px; min-width: 0; }
-.stage { position: relative; height: clamp(340px, 52vh, 500px); min-width: 0; }
-.stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
-.hint { position: absolute; left: 10px; top: 8px; font-family: var(--display); font-size: 0.9rem; color: var(--muted); pointer-events: none; }
+.hint {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  margin: 0; font-family: var(--ui); color: var(--muted); font-size: 0.95rem; white-space: nowrap; pointer-events: none;
+}
 .hint b { color: var(--ink); font-weight: 600; }
-.nogl { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 24px; }
 
-.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
-.tabs button {
-  font-family: var(--display); font-weight: 600; font-size: 0.95rem;
-  color: var(--ink); background: transparent;
-  border: 1px solid var(--rule); border-radius: 6px; padding: 7px 14px; cursor: pointer;
+.dock {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  display: flex; gap: 6px; padding: 6px;
+  background: var(--glass); border: 1px solid var(--edge); border-radius: 14px;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  max-width: calc(100% - 32px); overflow-x: auto; scrollbar-width: none;
 }
-.tabs button:hover { border-color: var(--muted); }
-.tabs button[aria-pressed="true"] { background: var(--signal); border-color: var(--signal); color: var(--bg); }
-.tabs .all { color: var(--muted); }
-
-.panel { background: var(--panel); border-radius: 10px; padding: 20px 22px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 28px; min-height: 152px; }
-.panel h3 { font-size: 1.35rem; }
-.panel .stack { color: var(--muted); font-size: 0.92rem; }
-.panel .desc { grid-column: 1; max-width: 60ch; }
-.panel .actions { grid-column: 1; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 4px; font-weight: 600; }
-.panel .metric { grid-column: 2; grid-row: 1 / span 3; text-align: right; display: grid; align-content: start; gap: 2px; }
-.panel .metric .big { font-family: var(--display); font-size: 2.2rem; font-weight: 700; line-height: 1; color: var(--signal); font-variant-numeric: tabular-nums; }
-.panel .metric .what { color: var(--muted); font-size: 0.85rem; max-width: 18ch; margin-left: auto; line-height: 1.35; }
-.panel .rebuild {
-  font-family: var(--display); font-weight: 600; font-size: 0.9rem; color: var(--bg); background: var(--thruster);
-  border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer;
+.dock button {
+  display: flex; align-items: center; gap: 8px; white-space: nowrap;
+  font-family: var(--ui); font-weight: 600; font-size: 0.95rem;
+  background: transparent; border: 0; border-radius: 9px; padding: 8px 14px; cursor: pointer;
 }
+.dock button:hover { background: rgba(255,255,255,0.06); }
+.dock button[aria-pressed="true"] { background: rgba(255,255,255,0.12); }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 
-/* Content */
-main { padding-block: 24px 48px; }
-section { margin-top: 64px; display: grid; gap: 22px; }
-.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--rule); padding-bottom: 10px; }
-.section-head h2 { font-size: 1.6rem; }
-.section-head p { color: var(--muted); font-size: 0.95rem; }
-.rows { display: grid; }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 36px; padding-block: 26px; border-bottom: 1px solid var(--rule); }
-.row:last-child { border-bottom: 0; }
-.row-main { display: grid; gap: 10px; min-width: 0; }
-.row-title { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
-.row-title h3 { font-size: 1.3rem; }
-.row-title h3 a { color: var(--ink); text-decoration-color: var(--signal); }
-.row-sub { color: var(--muted); font-size: 0.95rem; }
-.row ul { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 68ch; }
-.row li::marker { color: var(--thruster); }
-.result { display: grid; align-content: start; gap: 4px; text-align: right; }
-.result .big { font-family: var(--display); font-size: 2.3rem; font-weight: 700; line-height: 1; color: var(--signal); font-variant-numeric: tabular-nums; }
-.result .what { color: var(--muted); font-size: 0.85rem; line-height: 1.35; }
-.tag { font-size: 0.8rem; font-weight: 600; color: var(--thruster); border: 1px solid currentColor; border-radius: 999px; padding: 1px 10px; white-space: nowrap; }
-.skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 44px; }
-.skills div { display: grid; gap: 4px; }
-.skills h3 { font-size: 1.05rem; }
-.skills p { color: var(--muted); }
-footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: 0.9rem; }
-
-@media (max-width: 860px) {
-  .hero-inner { grid-template-columns: 1fr; padding-block: 36px 28px; gap: 16px; }
-  .intro { padding-top: 0; }
-  .stage { height: 360px; }
-  .panel { grid-template-columns: 1fr; }
-  .panel .metric { grid-column: 1; grid-row: auto; text-align: left; grid-template-columns: auto 1fr; align-items: baseline; gap: 10px; }
-  .panel .metric .what { margin-left: 0; max-width: none; }
-  .row { grid-template-columns: 1fr; gap: 12px; }
-  .result { text-align: left; grid-template-columns: auto 1fr; align-items: baseline; gap: 10px; }
-  .skills { grid-template-columns: 1fr; }
-  section { margin-top: 52px; }
+.panel {
+  position: absolute; right: max(28px, calc(env(safe-area-inset-right, 0px) + 16px)); top: 50%;
+  width: min(380px, calc(100% - 32px)); max-height: 72%; overflow: auto;
+  transform: translateY(-50%);
+  background: var(--glass); border: 1px solid var(--edge); border-radius: 16px;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  padding: 24px 24px 22px; display: grid; gap: 14px;
+  transition: opacity 0.35s ease, transform 0.35s ease;
 }
+.panel.closed { opacity: 0; transform: translate(24px, -50%); pointer-events: none; }
+.panel h2 { margin: 0; font-family: var(--ui); font-weight: 600; font-size: 1.5rem; line-height: 1.2; }
+.panel .kind { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.panel .stat { display: flex; align-items: baseline; gap: 12px; padding-block: 12px; border-block: 1px solid var(--edge); }
+.panel .stat b { font-family: var(--ui); font-weight: 600; font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.panel .stat span { color: var(--muted); font-size: 0.88rem; line-height: 1.35; }
+.panel p { margin: 0; }
+.panel .go { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-family: var(--ui); font-weight: 600; }
+.panel .act { background: var(--teal); color: var(--void); border: 0; border-radius: 8px; padding: 7px 13px; cursor: pointer; font-family: var(--ui); font-weight: 600; }
+.panel .seed { color: var(--muted); font-family: var(--ui); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.panel .close { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.panel .close:hover { background: rgba(255,255,255,0.08); color: var(--ink); }
+
+.nogl { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; color: var(--muted); text-align: center; }
+
+@media (max-width: 720px) {
+  .id { top: calc(env(safe-area-inset-top, 0px) + 18px); gap: 8px; }
+  .id p { font-size: 0.9rem; }
+  .hint { display: none; }
+  .dock { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); flex-wrap: wrap; justify-content: center; width: calc(100% - 24px); max-width: none; }
+  .dock button { padding: 7px 10px; font-size: 0.88rem; }
+  .panel { top: auto; right: 12px; left: 12px; width: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 112px); transform: none; max-height: 46%; padding: 20px 18px 18px; }
+  .panel.closed { transform: translateY(24px); }
+}
+@media (prefers-reduced-motion: reduce) { .panel { transition: none; } }
 </style>
 </head>
 <body>
 
-<header class="hero">
-  <div class="wrap hero-inner">
-    <div class="intro">
-      <h1>Charles Zhang</h1>
-      <p class="lede">I build backend systems and developer tools, and I find out why they're slow before I fix them.</p>
-      <p class="meta">Computer Science and Statistics at UBC, graduating May 2028. Open source contributor to Apache Airflow, previously a Software Development Engineer Intern at Optum. Looking for Summer 2027 internships.</p>
-      <div class="links">
-        <a href="https://github.com/czhang06">GitHub</a>
-        <a href="https://www.linkedin.com/in/charles-zhang-cz0615">LinkedIn</a>
-        <a href="https://github.com/apache/airflow/pulls?q=author:czhang06">Airflow PRs</a>
-      </div>
-    </div>
+<div id="app">
+  <canvas id="space" aria-label="A small star system. Three worlds orbit a star, one for each project, and a ship flies to the one you choose. Use the buttons at the bottom to visit each one."></canvas>
 
-    <div class="gallery">
-      <div class="stage" id="stage">
-        <canvas id="hangar" aria-label="A 3D gallery with one object for each project. Use the buttons below the gallery to open each one."></canvas>
-        <p class="hint" id="hint">Click an exhibit to look closer</p>
-      </div>
-      <div class="tabs" role="group" aria-label="Projects">
-        <button type="button" data-id="airflow" aria-pressed="false">Airflow</button>
-        <button type="button" data-id="reposcout" aria-pressed="false">RepoScout</button>
-        <button type="button" data-id="learnio" aria-pressed="false">LearnIO</button>
-        <button type="button" data-id="deepspace" aria-pressed="false">Deep Space</button>
-        <button type="button" class="all" data-id="" aria-pressed="true">All exhibits</button>
-      </div>
-      <div class="panel" id="panel" aria-live="polite"></div>
+  <header class="id">
+    <h1>Charles Zhang</h1>
+    <p>I make slow software fast and build tools for other developers. Pick a world and my ship will take you there.</p>
+    <div class="links">
+      <a href="https://github.com/czhang06">GitHub</a>
+      <a href="https://www.linkedin.com/in/charles-zhang-cz0615">LinkedIn</a>
     </div>
-  </div>
-</header>
+  </header>
 
-<main class="wrap">
-  <section aria-labelledby="work">
-    <div class="section-head"><h2 id="work">Work</h2><p>Code other people depend on</p></div>
-    <div class="rows">
-      <article class="row">
-        <div class="row-main">
-          <div class="row-title"><h3>Apache Airflow</h3><span class="tag">2 PRs in review</span></div>
-          <p class="row-sub">Open source contributor · Nov 2026 to now</p>
-          <ul>
-            <li>Built a pytest plugin that profiles SQLAlchemy lazy loads per request across Airflow's 3,200+ API tests, ranking endpoints that load the same relationship once per row.</li>
-            <li>Fixed an N+1 query in the FastAPI REST API, where endpoints that clear or update task instances loaded each note separately. Eager loading with <code>joinedload</code> cut it to one query, with a query-count regression test.</li>
-            <li>Fixed a second N+1 in the UI Dags endpoint, where pending human-in-the-loop actions loaded each task's note and Dag version separately.</li>
-          </ul>
-        </div>
-        <div class="result"><span class="big">N→1</span><span class="what">queries per request on the fixed endpoints</span></div>
-      </article>
-      <article class="row">
-        <div class="row-main">
-          <div class="row-title"><h3>Optum</h3></div>
-          <p class="row-sub">Software Development Engineer Intern · Jan to Aug 2026 · Richmond, BC</p>
-          <ul>
-            <li>Automated 30+ manual test workflows in C#/.NET with Selenium and Docker for the user portal and the hospital administration interface.</li>
-            <li>Verified 50+ features and API endpoints after a Cloud SQL to Spanner migration, writing automated C# API tests and using Google Cloud monitoring to check payloads, responses and data integrity.</li>
-          </ul>
-        </div>
-        <div class="result"><span class="big">10 min→90 s</span><span class="what">per test, by hand vs. automated (20 to 90 s)</span></div>
-      </article>
-    </div>
-  </section>
+  <p class="hint" id="hint">Click a world, the star, or the ship</p>
 
-  <section aria-labelledby="projects">
-    <div class="section-head"><h2 id="projects">Projects</h2><p>Each one measured, not guessed</p></div>
-    <div class="rows">
-      <article class="row">
-        <div class="row-main">
-          <div class="row-title"><h3><a href="https://github.com/czhang06/reposcout">RepoScout</a></h3></div>
-          <p class="row-sub">Python, LangGraph, LangChain, Claude API, FastAPI</p>
-          <ul>
-            <li>A LangGraph agent that answers questions about a large Python codebase with file and line citations, using five tools (code, docs and 701 merged PRs, file reads, symbol lookup) under tool and token budgets.</li>
-            <li>Hybrid retrieval (BM25 with an identifier-aware tokenizer plus embeddings, fused with RRF) raised MRR@10 from 0.50 to 0.61 over vector search on an 82-question eval set built from real Airflow bug fixes. I dropped a reranker that added 80x latency for no significant gain.</li>
-            <li>Against plain RAG, the agent cited a file the real fix changed in 95% of questions versus 82%. A verify step rejects citations the code doesn't back up.</li>
-          </ul>
-        </div>
-        <div class="result"><span class="big">0.50→0.61</span><span class="what">MRR@10 over vector search, 95% CI excludes 0</span></div>
-      </article>
-      <article class="row">
-        <div class="row-main">
-          <div class="row-title"><h3><a href="https://github.com/czhang06/learnio-v2">LearnIO</a></h3><a href="https://learnio-v2.vercel.app">Live site</a></div>
-          <p class="row-sub">FastAPI, PostgreSQL, k6, pytest</p>
-          <ul>
-            <li>A study service that ingests exam PDFs, extracts and deduplicates questions by content hash, and builds practice exams filtered by topic and difficulty.</li>
-            <li>Load-tested on 500k questions. Removing an N+1 query, keyset pagination and an indexed random key cut median listing latency from 811 to 248 ms, raised throughput 3.4x and made exam generation 3.7x faster.</li>
-          </ul>
-        </div>
-        <div class="result"><span class="big">3.3x</span><span class="what">faster median listing latency</span></div>
-      </article>
-      <article class="row">
-        <div class="row-main">
-          <div class="row-title"><h3><a href="https://github.com/czhang06/deep-space">Deep Space</a></h3></div>
-          <p class="row-sub">Electron, TypeScript, React, Three.js, GLSL</p>
-          <ul>
-            <li>A Windows tray app that grows a procedurally generated 3D battleship from focused time, classifying the foreground app from user rules, process names and game install paths. Window titles are never stored.</li>
-            <li>A seeded, deterministic ship generator, a GLSL plating shader and instanced meshes that render a 171-part ship at about 60 fps, with 47 unit tests.</li>
-            <li>Sandboxed renderers, a strict CSP, validated IPC, a custom <code>app://</code> protocol, and automatic updates from GitHub Releases verified with SHA-512.</li>
-          </ul>
-        </div>
-        <div class="result"><span class="big">~60 fps</span><span class="what">for a 171-part ship</span></div>
-      </article>
-    </div>
-  </section>
+  <nav class="dock" aria-label="Destinations">
+    <button type="button" data-id="airflow" aria-pressed="false"><span class="dot" style="background:#63D2C6"></span>Airflow</button>
+    <button type="button" data-id="reposcout" aria-pressed="false"><span class="dot" style="background:#A08BFF"></span>RepoScout</button>
+    <button type="button" data-id="learnio" aria-pressed="false"><span class="dot" style="background:#F2C14E"></span>LearnIO</button>
+    <button type="button" data-id="ship" aria-pressed="false"><span class="dot" style="background:#E8ECF7"></span>The ship</button>
+    <button type="button" data-id="about" aria-pressed="false"><span class="dot" style="background:#FFC86B"></span>About me</button>
+  </nav>
 
-  <section aria-labelledby="skills">
-    <div class="section-head"><h2 id="skills">Skills</h2></div>
-    <div class="skills">
-      <div><h3>Languages</h3><p>Python, TypeScript and JavaScript, Java, C++, C#, SQL, GLSL</p></div>
-      <div><h3>Frameworks</h3><p>FastAPI, .NET, React, Next.js, Electron, Three.js, SQLAlchemy, Selenium, pytest</p></div>
-      <div><h3>AI and data</h3><p>LangGraph, LangChain, Claude API, hybrid RAG, LLM-as-judge evals, pandas, NumPy, bootstrap testing</p></div>
-      <div><h3>Tools</h3><p>PostgreSQL, Docker, Google Cloud (Cloud SQL, Spanner), Firebase, Git, Linux, k6, JIRA</p></div>
-    </div>
-  </section>
-
-  <footer>
-    <span>Charles Zhang · Vancouver, BC</span>
-    <span>The ship in the gallery is a small web version of Deep Space's generator.</span>
-  </footer>
-</main>
+  <aside class="panel closed" id="panel" aria-live="polite"></aside>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script>
 (function () {
-  const EXHIBITS = {
+  const PLACES = {
     airflow: {
-      title: 'Apache Airflow', stack: 'Open source · Python, FastAPI, SQLAlchemy, pytest',
-      desc: 'I built a pytest plugin that counts lazy database loads per request across 3,200+ API tests, then used it to find and fix N+1 queries in the REST API and UI endpoints. Each fix has a query-count regression test.',
-      big: 'N→1', what: 'queries per request on the fixed endpoints',
+      name: 'Apache Airflow', kind: 'Open source · Python, FastAPI, SQLAlchemy',
+      stat: 'N→1', statWhat: 'database queries per request on the endpoints I fixed',
+      text: 'Airflow schedules data pipelines for thousands of companies. I wrote a pytest plugin that counts hidden database loads across its 3,200+ API tests, then fixed the N+1 queries it found. Each fix ships with a test that fails if the extra queries ever come back.',
       links: [['My pull requests', 'https://github.com/apache/airflow/pulls?q=author:czhang06']]
     },
     reposcout: {
-      title: 'RepoScout', stack: 'Python, LangGraph, LangChain, Claude API, FastAPI',
-      desc: 'An agent that answers questions about a large codebase with file and line citations. Hybrid BM25 and embedding search beat vector search on 82 questions built from real Airflow bug fixes, and a verify step rejects citations the code doesn’t back up.',
-      big: '0.50→0.61', what: 'MRR@10 over vector search',
-      links: [['Code on GitHub', 'https://github.com/czhang06/reposcout']]
+      name: 'RepoScout', kind: 'Personal project · LangGraph, Claude API',
+      stat: '95%', statWhat: 'of answers cite a file the real fix changed, vs 82% for plain RAG',
+      text: 'Ask a question about a big codebase and RepoScout answers with file and line citations. I tested it on 82 questions built from real Airflow bug fixes. Hybrid search beat vector search, and I dropped a reranker that made it 80x slower for no real gain.',
+      links: [['Code', 'https://github.com/czhang06/reposcout']]
     },
     learnio: {
-      title: 'LearnIO', stack: 'FastAPI, PostgreSQL, k6, pytest',
-      desc: 'A study service that turns exam PDFs into practice exams. Load-tested on 500k questions, then fixed an N+1 query, added keyset pagination and replaced a full-table random sort.',
-      big: '3.3x', what: 'faster median listing latency (811 to 248 ms)',
-      links: [['Live site', 'https://learnio-v2.vercel.app'], ['Code on GitHub', 'https://github.com/czhang06/learnio-v2']]
+      name: 'LearnIO', kind: 'Personal project · FastAPI, PostgreSQL',
+      stat: '3.3x', statWhat: 'faster median page loads on 500k questions',
+      text: 'Upload old exam PDFs and LearnIO turns them into practice exams. When I load-tested it on half a million questions, one page took 21 database queries. Fixing that and two other bottlenecks took it from 811 to 248 ms.',
+      links: [['Try it', 'https://learnio-v2.vercel.app'], ['Code', 'https://github.com/czhang06/learnio-v2']]
     },
-    deepspace: {
-      title: 'Deep Space', stack: 'Electron, TypeScript, React, Three.js, GLSL',
-      desc: 'A desktop app that grows a procedurally generated battleship from your focused time. This exhibit runs a small web version of its seeded generator: modules dock onto the keel with collision checks, and the same seed always builds the same ship.',
-      big: '~60 fps', what: 'for a 171-part ship in the real app',
-      links: [['Code on GitHub', 'https://github.com/czhang06/deep-space']], rebuild: true
+    ship: {
+      name: 'The ship', kind: 'From Deep Space · Three.js, GLSL, Electron',
+      stat: 'Seed', statWhat: '',
+      text: 'Deep Space is a desktop app that grows a battleship while you focus. This ship comes from a small web version of its generator: modules dock onto the keel with collision checks, and the same seed always builds the same ship.',
+      links: [['Code', 'https://github.com/czhang06/deep-space']], rebuild: true
+    },
+    about: {
+      name: 'About me', kind: 'Vancouver, BC',
+      stat: '2028', statWhat: 'graduating from UBC in Computer Science and Statistics',
+      text: 'I was a Software Development Engineer Intern at Optum, where I automated testing through a big database migration. Now I contribute to Apache Airflow and build things like the ones on this page. I’m looking for a Summer 2027 internship.',
+      links: [['GitHub', 'https://github.com/czhang06'], ['LinkedIn', 'https://www.linkedin.com/in/charles-zhang-cz0615']]
     }
   };
-  const ORDER = ['airflow', 'reposcout', 'learnio', 'deepspace'];
 
-  const stage = document.getElementById('stage');
-  const canvas = document.getElementById('hangar');
-  const hint = document.getElementById('hint');
+  const app = document.getElementById('app');
+  const canvas = document.getElementById('space');
   const panel = document.getElementById('panel');
-  const tabs = [...document.querySelectorAll('.tabs button')];
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hint = document.getElementById('hint');
+  const dockBtns = [...document.querySelectorAll('.dock button')];
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let selected = '';
-  let shipSeed = 1 + Math.floor(Math.random() * 99999);
-  let shipParts = 0;
+  let shipSeed = 1 + Math.floor(Math.random() * 99999), shipParts = 0;
+  let rebuildShip = () => {};
+  const DEFAULT_HINT = 'Click a world, the star, or the ship';
 
   function renderPanel() {
-    tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === selected)));
-    if (!selected) {
-      panel.innerHTML = '<div class="desc"><h3>Four exhibits</h3><p class="stack" style="margin-top:6px">Airflow, RepoScout, LearnIO and Deep Space</p></div>' +
-        '<p class="desc">Each object stands for one piece of my work. Click one in the hangar, or use the buttons above, to fly over and see what it is and what it measured.</p>';
-      hint.innerHTML = 'Click an exhibit to look closer';
-      return;
-    }
-    const e = EXHIBITS[selected];
-    let html = '<div class="desc"><h3>' + e.title + '</h3><p class="stack" style="margin-top:4px">' + e.stack + '</p></div>' +
-      '<div class="metric"><span class="big">' + e.big + '</span><span class="what">' + e.what + '</span></div>' +
-      '<p class="desc">' + e.desc + '</p><div class="actions">' +
-      e.links.map(l => '<a href="' + l[1] + '">' + l[0] + '</a>').join('');
-    if (e.rebuild) html += '<button type="button" class="rebuild" id="rebuild">Build a new ship</button><span class="stack">Seed <b>' + shipSeed + '</b> · ' + shipParts + ' parts</span>';
-    html += '</div>';
-    panel.innerHTML = html;
-    hint.innerHTML = '<b>' + e.title + '</b> · drag to rotate';
+    dockBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === selected)));
+    if (!selected) { panel.classList.add('closed'); hint.hidden = false; hint.innerHTML = DEFAULT_HINT; return; }
+    const p = PLACES[selected];
+    const stat = p.rebuild
+      ? '<div class="stat"><b>' + shipSeed + '</b><span>seed · ' + shipParts + ' parts</span></div>'
+      : '<div class="stat"><b>' + p.stat + '</b><span>' + p.statWhat + '</span></div>';
+    panel.innerHTML =
+      '<button type="button" class="close" aria-label="Back to the system">×</button>' +
+      '<div><h2>' + p.name + '</h2><p class="kind">' + p.kind + '</p></div>' + stat +
+      '<p>' + p.text + '</p><div class="go">' +
+      p.links.map(l => '<a href="' + l[1] + '">' + l[0] + '</a>').join('') +
+      (p.rebuild ? '<button type="button" class="act" id="rebuild">Build a new ship</button>' : '') + '</div>';
+    panel.classList.remove('closed');
+    hint.hidden = true;
+    panel.querySelector('.close').addEventListener('click', () => select(''));
     const rb = document.getElementById('rebuild');
     if (rb) rb.addEventListener('click', () => { shipSeed = 1 + Math.floor(Math.random() * 99999); rebuildShip(); renderPanel(); });
   }
-
   function select(id) { selected = id; renderPanel(); }
-  tabs.forEach(b => b.addEventListener('click', () => select(b.dataset.id)));
+  dockBtns.forEach(b => b.addEventListener('click', () => select(selected === b.dataset.id ? '' : b.dataset.id)));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && selected) select(''); });
-
-  let rebuildShip = () => {};
   renderPanel();
 
-  if (!window.THREE) { fallback(); return; }
+  if (!window.THREE) return fallback();
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); }
-  catch (err) { fallback(); return; }
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { return fallback(); }
   function fallback() {
-    const d = document.createElement('div');
-    d.className = 'nogl';
-    d.textContent = 'The 3D gallery needs WebGL, which this browser has turned off. The buttons below still open each project.';
-    stage.appendChild(d); canvas.hidden = true; hint.hidden = true;
+    const d = document.createElement('div'); d.className = 'nogl';
+    d.textContent = 'This page draws a 3D scene with WebGL, which is turned off in this browser. The buttons at the bottom still open each project.';
+    app.insertBefore(d, canvas.nextSibling); canvas.hidden = true; hint.hidden = true;
   }
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setClearColor(0x000000, 0);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.setClearColor(0x060a19, 1);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 400);
+  scene.fog = new THREE.FogExp2(0x060a19, 0.0045);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 600);
+  const TAN = Math.tan(THREE.MathUtils.degToRad(20));
 
-  scene.add(new THREE.HemisphereLight(0xcfd8ff, 0x1a2040, 0.8));
-  const sun = new THREE.DirectionalLight(0xfff0d8, 1.1); sun.position.set(10, 16, 12); scene.add(sun);
-  const rim = new THREE.DirectionalLight(0x63d2c6, 0.5); rim.position.set(-12, 5, -10); scene.add(rim);
+  scene.add(new THREE.HemisphereLight(0xc8d4ff, 0x141a36, 0.55));
+  const starLight = new THREE.PointLight(0xffd59a, 2.2, 90, 1.4);
+  scene.add(starLight);
+  const fill = new THREE.DirectionalLight(0x9fb4ff, 0.35); fill.position.set(-10, 12, 14); scene.add(fill);
 
-  (function stars() {
-    const n = 1300, pos = new Float32Array(n * 3);
+  // Soft glow texture, reused for the star, nebula and world haloes
+  function glowTex(inner, outer) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, inner); gr.addColorStop(0.35, outer); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  }
+  const sprite = (tex, color, scale, opacity) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
+    s.scale.setScalar(scale); return s;
+  };
+  const soft = glowTex('rgba(255,255,255,1)', 'rgba(255,255,255,0.25)');
+
+  // Background: stars and two faint nebula clouds
+  (function () {
+    const n = 2200, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      const u = Math.random() * 2 - 1, t = Math.random() * Math.PI * 2, r = 80 + Math.random() * 40, s = Math.sqrt(1 - u * u);
-      pos[i * 3] = r * s * Math.cos(t); pos[i * 3 + 1] = r * u; pos[i * 3 + 2] = r * s * Math.sin(t);
+      const u = Math.random() * 2 - 1, t = Math.random() * Math.PI * 2, r = 150 + Math.random() * 120, s = Math.sqrt(1 - u * u);
+      pos.set([r * s * Math.cos(t), r * u, r * s * Math.sin(t)], i * 3);
+      const k = 0.5 + Math.random() * 0.5, warm = Math.random() < 0.15;
+      col.set(warm ? [k, k * 0.85, k * 0.6] : [k * 0.85, k * 0.9, k], i * 3);
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xc9d2ee, size: 0.3, transparent: true, opacity: 0.8 })));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 0.9, vertexColors: true, sizeAttenuation: true, depthWrite: false, fog: false })));
+    const neb1 = sprite(soft, 0x3b3f9e, 220, 0.18); neb1.position.set(-90, 30, -170); neb1.material.fog = false; scene.add(neb1);
+    const neb2 = sprite(soft, 0x1f6f78, 180, 0.14); neb2.position.set(110, -40, -150); neb2.material.fog = false; scene.add(neb2);
   })();
 
-  const M = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.55, metalness: 0.3, flatShading: true }, o));
+  const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.55, metalness: 0.3, flatShading: true }, o));
   const mats = {
-    hull: M({ color: 0x9aa6c4 }), dark: M({ color: 0x5a6688 }), deck: M({ color: 0x737f9f }),
-    signal: M({ color: 0xf2c14e, metalness: 0.2 }),
-    window: new THREE.MeshStandardMaterial({ color: 0x0f2b30, emissive: 0x63d2c6, emissiveIntensity: 1.1 }),
-    glow: new THREE.MeshStandardMaterial({ color: 0x12353a, emissive: 0x63d2c6, emissiveIntensity: 1.6 }),
-    hot: new THREE.MeshStandardMaterial({ color: 0x3a2a08, emissive: 0xf2c14e, emissiveIntensity: 1.2 }),
-    pad: new THREE.MeshStandardMaterial({ color: 0x18213f, emissive: 0x63d2c6, emissiveIntensity: 0.06, roughness: 0.85, metalness: 0.2 })
+    hull: std({ color: 0x9aa6c4 }), dark: std({ color: 0x55618a }), deck: std({ color: 0x737f9f }),
+    amber: std({ color: 0xf2c14e, metalness: 0.15 }),
+    window: new THREE.MeshStandardMaterial({ color: 0x0f2b30, emissive: 0x63d2c6, emissiveIntensity: 1.4 }),
+    thrust: new THREE.MeshBasicMaterial({ color: 0x8ff0e6 }),
+    teal: new THREE.MeshBasicMaterial({ color: 0x63d2c6 }),
+    violet: new THREE.MeshBasicMaterial({ color: 0xb6a6ff }),
+    gold: new THREE.MeshBasicMaterial({ color: 0xffd36e })
   };
-
-  // Exhibit slots along a gentle arc
-  const SPACING = 4.6;
-  const exhibits = {};
-  ORDER.forEach((id, i) => {
-    const slot = new THREE.Group();
-    const x = (i - 1.5) * SPACING;
-    slot.position.set(x, 0, -Math.abs(i - 1.5) * 0.9);
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.85, 0.18, 40), mats.pad);
-    pad.position.y = -1.55; slot.add(pad);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.03, 8, 64), mats.glow);
-    ring.rotation.x = Math.PI / 2; ring.position.y = -1.45; slot.add(ring);
-    const holder = new THREE.Group(); slot.add(holder);
-    scene.add(slot);
-    exhibits[id] = { slot, holder, spin: 0, drag: 0, hover: 0, home: new THREE.Vector3() };
-  });
-  // Wide stages show one row; narrow ones a 2x2 grid
-  function layout(narrow) {
-    ORDER.forEach((id, i) => {
-      const h = exhibits[id].home;
-      if (narrow) h.set((i % 2 ? 1 : -1) * 2.4, i < 2 ? 2.3 : -2.3, 0);
-      else h.set((i - 1.5) * SPACING, 0, -Math.abs(i - 1.5) * 0.9);
-    });
-  }
-
-  function fit(group, target) {
-    const bb = new THREE.Box3().setFromObject(group);
-    const size = bb.getSize(new THREE.Vector3());
-    const c = bb.getCenter(new THREE.Vector3());
-    const s = target / Math.max(size.x, size.y, size.z);
-    const wrap = new THREE.Group();
-    group.position.sub(c);
-    wrap.add(group); wrap.scale.setScalar(s);
-    return wrap;
-  }
   const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
+  function fit(obj, target) {
+    const bb = new THREE.Box3().setFromObject(obj), size = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+    obj.position.sub(c);
+    const w = new THREE.Group(); w.add(obj); w.scale.setScalar(target / Math.max(size.x, size.y, size.z));
+    return w;
+  }
 
-  // Airflow: a small DAG of tasks, one path lit
+  // The star
+  const sun = new THREE.Group(); scene.add(sun);
+  const sunCore = mesh(new THREE.IcosahedronGeometry(1.5, 3), new THREE.MeshBasicMaterial({ color: 0xffd08a }));
+  sun.add(sunCore);
+  sun.add(sprite(soft, 0xffb85c, 9, 0.55));
+  sun.add(sprite(soft, 0xff9a3c, 18, 0.18));
+  sun.userData.id = 'about';
+
+  // Worlds: each project is an object on its own orbit
+  const system = new THREE.Group(); scene.add(system);
+  const WORLDS = [
+    { id: 'airflow', r: 6.5, speed: 0.10, a: 0.6, color: 0x63d2c6, tilt: 0.05 },
+    { id: 'reposcout', r: 10, speed: 0.07, a: 2.9, color: 0xa08bff, tilt: -0.04 },
+    { id: 'learnio', r: 13.5, speed: 0.05, a: 4.6, color: 0xf2c14e, tilt: 0.03 }
+  ];
+  const worlds = {};
+  WORLDS.forEach(w => {
+    const pts = [];
+    for (let i = 0; i <= 160; i++) { const t = i / 160 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(t) * w.r, 0, Math.sin(t) * w.r)); }
+    const ring = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: w.color, transparent: true, opacity: 0.16 }));
+    const plane = new THREE.Group(); plane.rotation.x = w.tilt; plane.add(ring); system.add(plane);
+    const body = new THREE.Group(); plane.add(body);
+    const holder = new THREE.Group(); body.add(holder);
+    const halo = sprite(soft, w.color, 4.2, 0.16); body.add(halo);
+    worlds[w.id] = Object.assign({}, w, { ring, body, holder, halo, extra: 0, hover: 0 });
+  });
+
+  // Airflow: a task graph with one lit path
   (function () {
     const g = new THREE.Group();
-    const nodes = [[-2.4, 0, 0], [-0.8, 1.1, 0.3], [-0.8, -1.1, -0.3], [0.8, 0.6, 0], [0.8, -1.2, 0.4], [2.4, 0, 0]];
-    const edges = [[0, 1], [0, 2], [1, 3], [2, 3], [2, 4], [3, 5], [4, 5]];
-    const lit = new Set(['0-2', '2-3', '3-5']);
-    nodes.forEach((p, i) => g.add(mesh(new THREE.BoxGeometry(0.9, 0.55, 0.55), (i === 0 || i === 5) ? mats.signal : mats.hull, ...p)));
-    edges.forEach(([a, b]) => {
-      const A = new THREE.Vector3(...nodes[a]), B = new THREE.Vector3(...nodes[b]);
-      const len = A.distanceTo(B) - 0.8;
-      const rod = mesh(new THREE.CylinderGeometry(0.05, 0.05, len, 6), lit.has(a + '-' + b) ? mats.glow : mats.dark);
+    const N = [[-2.4, 0, 0], [-0.8, 1.1, 0.4], [-0.8, -1.1, -0.4], [0.8, 0.6, 0.2], [0.8, -1.2, 0.5], [2.4, 0, 0]];
+    const E = [[0, 1], [0, 2], [1, 3], [2, 3], [2, 4], [3, 5], [4, 5]], lit = new Set(['0-2', '2-3', '3-5']);
+    N.forEach((p, i) => g.add(mesh(new THREE.BoxGeometry(0.9, 0.55, 0.55), (i === 0 || i === 5) ? mats.teal : mats.hull, ...p)));
+    E.forEach(([a, b]) => {
+      const A = new THREE.Vector3(...N[a]), B = new THREE.Vector3(...N[b]);
+      const rod = mesh(new THREE.CylinderGeometry(0.05, 0.05, A.distanceTo(B) - 0.8, 6), lit.has(a + '-' + b) ? mats.teal : mats.dark);
       rod.position.copy(A.clone().add(B).multiplyScalar(0.5));
       rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
       g.add(rod);
     });
-    exhibits.airflow.holder.add(fit(g, 3));
+    worlds.airflow.holder.add(fit(g, 2.6));
   })();
 
-  // RepoScout: a search dish sweeping a field of results, one result lit
+  // RepoScout: a search dish with results in orbit, one picked
   (function () {
     const g = new THREE.Group();
-    g.add(mesh(new THREE.CylinderGeometry(0.12, 0.25, 1.6, 10), mats.dark, 0, -0.6, 0));
-    const dish = mesh(new THREE.SphereGeometry(1.3, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.32), mats.hull, 0, 0.9, 0);
+    g.add(mesh(new THREE.CylinderGeometry(0.12, 0.25, 1.4, 10), mats.dark, 0, -0.5, 0));
+    const dish = mesh(new THREE.SphereGeometry(1.3, 28, 12, 0, Math.PI * 2, 0, Math.PI * 0.32), mats.hull, 0, 0.9, 0);
     dish.rotation.x = Math.PI; g.add(dish);
-    g.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 6), mats.dark, 0, 0.6, 0));
-    g.add(mesh(new THREE.SphereGeometry(0.12, 12, 8), mats.glow, 0, 1.15, 0));
-    const orbit = new THREE.Group(); orbit.name = 'orbit';
+    g.add(mesh(new THREE.SphereGeometry(0.13, 12, 8), mats.violet, 0, 1.15, 0));
+    const orbit = new THREE.Group();
     for (let i = 0; i < 9; i++) {
-      const a = i / 9 * Math.PI * 2, r = 1.9 + (i % 3) * 0.25;
-      orbit.add(mesh(new THREE.OctahedronGeometry(i === 2 ? 0.2 : 0.13), i === 2 ? mats.hot : mats.deck, Math.cos(a) * r, -0.3 + (i % 2) * 0.5, Math.sin(a) * r));
+      const a = i / 9 * Math.PI * 2, r = 1.9 + (i % 3) * 0.22;
+      orbit.add(mesh(new THREE.OctahedronGeometry(i === 2 ? 0.2 : 0.12), i === 2 ? mats.gold : mats.deck, Math.cos(a) * r, -0.2 + (i % 2) * 0.45, Math.sin(a) * r));
     }
     g.add(orbit);
-    exhibits.reposcout.holder.add(fit(g, 3.2));
-    exhibits.reposcout.orbit = orbit;
+    worlds.reposcout.holder.add(fit(g, 2.8));
+    worlds.reposcout.spinner = orbit;
   })();
 
-  // LearnIO: an indexed data core, a stack of platters with a scanning ring
+  // LearnIO: a stack of data platters with a scanning ring
   (function () {
     const g = new THREE.Group();
-    for (let i = 0; i < 6; i++) {
-      g.add(mesh(new THREE.CylinderGeometry(1, 1, 0.26, 32), i === 3 ? mats.signal : (i % 2 ? mats.deck : mats.hull), 0, i * 0.4 - 1, 0));
-    }
-    g.add(mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.6, 12), mats.glow, 0, 0, 0));
-    const ring = mesh(new THREE.TorusGeometry(1.35, 0.045, 8, 64), mats.glow, 0, 0, 0);
-    ring.rotation.x = Math.PI / 2; ring.name = 'scan'; g.add(ring);
-    exhibits.learnio.holder.add(fit(g, 2.8));
-    exhibits.learnio.scan = ring;
+    for (let i = 0; i < 6; i++) g.add(mesh(new THREE.CylinderGeometry(1, 1, 0.26, 36), i === 3 ? mats.amber : (i % 2 ? mats.deck : mats.hull), 0, i * 0.4 - 1, 0));
+    g.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 2.6, 12), mats.gold));
+    const scan = mesh(new THREE.TorusGeometry(1.35, 0.04, 8, 72), mats.gold); scan.rotation.x = Math.PI / 2; g.add(scan);
+    worlds.learnio.holder.add(fit(g, 2.4));
+    worlds.learnio.scan = scan;
   })();
 
-  // Deep Space: the seeded ship generator
+  // The ship: a web version of Deep Space's seeded generator
   function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function buildShip(seed) {
     const rng = mulberry32(seed), R = (a, b) => a + Math.floor(rng() * (b - a + 1));
-    const ship = new THREE.Group(), occ = new Set(); let parts = 0;
+    const s = new THREE.Group(), occ = new Set(); let parts = 0;
     const key = (x, y, z) => x + ',' + y + ',' + z;
     const fits = (x0, y0, z0, w, h, d) => { for (let x = x0; x < x0 + w; x++) for (let y = y0; y < y0 + h; y++) for (let z = z0; z < z0 + d; z++) if (occ.has(key(x, y, z))) return false; return true; };
     const mark = (x0, y0, z0, w, h, d) => { for (let x = x0; x < x0 + w; x++) for (let y = y0; y < y0 + h; y++) for (let z = z0; z < z0 + d; z++) occ.add(key(x, y, z)); };
-    const box = (x, y, z, w, h, d, mat) => { const m = mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z); ship.add(m); parts++; return m; };
-    const dock = (x0, y0, z0, w, h, d, mat) => { if (!fits(x0, y0, z0, w, h, d)) return false; mark(x0, y0, z0, w, h, d); box(x0 + w / 2, y0 + h / 2, z0 + d / 2, w * 0.97, h * 0.97, d * 0.97, mat); return true; };
-    const dockPair = (x0, y0, z0, w, h, d, mat) => { const xm = -x0 - w; if (!fits(x0, y0, z0, w, h, d) || !fits(xm, y0, z0, w, h, d)) return false; dock(x0, y0, z0, w, h, d, mat); dock(xm, y0, z0, w, h, d, mat); return true; };
-
+    const box = (x, y, z, w, h, d, m) => { s.add(mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z)); parts++; };
+    const dock = (x0, y0, z0, w, h, d, m) => { if (!fits(x0, y0, z0, w, h, d)) return false; mark(x0, y0, z0, w, h, d); box(x0 + w / 2, y0 + h / 2, z0 + d / 2, w * 0.97, h * 0.97, d * 0.97, m); return true; };
+    const pair = (x0, y0, z0, w, h, d, m) => { const xm = -x0 - w; if (!fits(x0, y0, z0, w, h, d) || !fits(xm, y0, z0, w, h, d)) return false; dock(x0, y0, z0, w, h, d, m); dock(xm, y0, z0, w, h, d, m); return true; };
     const L = R(11, 16);
     for (let z = 0; z < L; z++) {
       dock(-1, -1, z, 2, rng() < 0.3 ? 3 : 2, 1, z % 4 === 0 ? mats.dark : mats.hull);
       if (rng() < 0.55) { const wy = R(-1, 0) + 0.5; box(1.02, wy, z + 0.5, 0.06, 0.18, 0.55, mats.window); box(-1.02, wy, z + 0.5, 0.06, 0.18, 0.55, mats.window); }
     }
-    for (let z = 3; z < L - 1; z += R(4, 6)) box(0, 0, z, 2.08, 2.08, 0.16, mats.signal);
-    const nose = mesh(new THREE.ConeGeometry(1.45, 3.2, 4), mats.hull, 0, 0, L + 1.6);
-    nose.rotation.x = Math.PI / 2; nose.rotation.y = Math.PI / 4; ship.add(nose); parts++;
+    for (let z = 3; z < L - 1; z += R(4, 6)) box(0, 0, z, 2.08, 2.08, 0.16, mats.amber);
+    const nose = mesh(new THREE.ConeGeometry(1.45, 3.2, 4), mats.hull, 0, 0, L + 1.6); nose.rotation.set(Math.PI / 2, Math.PI / 4, 0); s.add(nose); parts++;
     for (let z = 1; z < L - 1; z++) if (rng() < 0.45) {
       const w = R(1, 2), h = R(1, 2), d = R(1, 3), y = R(-1, 0);
-      if (dockPair(1, y, z, w, h, d, rng() < 0.5 ? mats.dark : mats.deck) && rng() < 0.35) dockPair(1 + w, y, z, 1, 1, Math.max(1, d - 1), mats.hull);
+      if (pair(1, y, z, w, h, d, rng() < 0.5 ? mats.dark : mats.deck) && rng() < 0.35) pair(1 + w, y, z, 1, 1, Math.max(1, d - 1), mats.hull);
     }
     for (let z = 2; z < L - 2; z++) if (rng() < 0.3) dock(-1, 1, z, 2, 1, R(1, 2), mats.deck);
     const bz = Math.max(1, Math.floor(L * 0.28));
     if (dock(-1, 1, bz, 2, 2, 2, mats.hull)) { dock(-1, 3, bz, 2, 1, 1, mats.dark); box(0, 2.6, bz + 2.03, 1.6, 0.2, 0.06, mats.window); }
     for (let z = bz + 3; z < L - 1; z += R(2, 4)) {
-      if (!fits(-1, 1, z, 2, 1, 1)) continue;
-      mark(-1, 1, z, 2, 1, 1);
-      ship.add(mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.55, 10), mats.dark, 0, 1.28, z + 0.5)); parts++;
-      for (const off of [-0.22, 0.22]) { const b = mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.8, 6), mats.hull, off, 1.38, z + 1.3); b.rotation.x = Math.PI / 2; ship.add(b); parts++; }
+      if (!fits(-1, 1, z, 2, 1, 1)) continue; mark(-1, 1, z, 2, 1, 1);
+      s.add(mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.55, 10), mats.dark, 0, 1.28, z + 0.5)); parts++;
+      for (const off of [-0.22, 0.22]) { const b = mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.8, 6), mats.hull, off, 1.38, z + 1.3); b.rotation.x = Math.PI / 2; s.add(b); parts++; }
     }
-    const ex = rng() < 0.7 ? [0, 1.6, -1.6] : [0];
-    for (const x of ex) {
-      const bell = mesh(new THREE.CylinderGeometry(0.55, 0.8, 1.2, 12), mats.dark, x, 0, -0.55); bell.rotation.x = Math.PI / 2; ship.add(bell);
-      const flame = mesh(new THREE.CircleGeometry(0.62, 16), mats.glow, x, 0, -1.16); flame.rotation.y = Math.PI; ship.add(flame); parts += 2;
+    for (const x of (rng() < 0.7 ? [0, 1.6, -1.6] : [0])) {
+      const bell = mesh(new THREE.CylinderGeometry(0.55, 0.8, 1.2, 12), mats.dark, x, 0, -0.55); bell.rotation.x = Math.PI / 2; s.add(bell);
+      const f = mesh(new THREE.CircleGeometry(0.62, 16), mats.thrust, x, 0, -1.16); f.rotation.y = Math.PI; s.add(f); parts += 2;
     }
     shipParts = parts;
-    const wrap = fit(ship, 3.6);
-    wrap.rotation.y = Math.PI / 2;
-    return wrap;
+    return fit(s, 2.4);
   }
+  const ship = new THREE.Group(); scene.add(ship);
+  const shipModel = new THREE.Group(); ship.add(shipModel);
   rebuildShip = function () {
-    const h = exhibits.deepspace.holder;
-    while (h.children.length) { const c = h.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-    h.add(buildShip(shipSeed));
-    h.scale.setScalar(reduceMotion ? 1 : 0.8);
+    while (shipModel.children.length) { const c = shipModel.children.pop(); c.traverse(o => o.geometry && o.geometry.dispose()); }
+    shipModel.add(buildShip(shipSeed));
+    shipModel.scale.setScalar(reduce ? 1 : 0.6);
   };
   rebuildShip();
 
+  // Thruster trail
+  const TRAIL = 140, tPos = new Float32Array(TRAIL * 3), tCol = new Float32Array(TRAIL * 3), tLife = new Float32Array(TRAIL);
+  const tGeo = new THREE.BufferGeometry();
+  tGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
+  tGeo.setAttribute('color', new THREE.BufferAttribute(tCol, 3));
+  scene.add(new THREE.Points(tGeo, new THREE.PointsMaterial({ size: 0.32, map: soft, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+  let tNext = 0;
+  function emit(p) {
+    const i = tNext; tNext = (tNext + 1) % TRAIL;
+    tPos.set([p.x + (Math.random() - 0.5) * 0.12, p.y + (Math.random() - 0.5) * 0.12, p.z + (Math.random() - 0.5) * 0.12], i * 3);
+    tLife[i] = 1;
+  }
+
+  // Ship movement: patrols near the star, flies to the chosen world
+  const shipPos = new THREE.Vector3(3.6, 0.6, 0), shipVel = new THREE.Vector3(0, 0, 1), fwd = new THREE.Vector3(0, 0, 1);
+  ship.position.copy(shipPos);
+  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+  let patrol = 0;
+  function worldPos(id, out) { return worlds[id].body.getWorldPosition(out); }
+  function shipGoal(out) {
+    if (selected && worlds[selected]) {
+      worldPos(selected, out);
+      tmp2.set(out.x, 0, out.z).normalize();
+      // Park beside the world, slightly toward the viewer, so neither hides the other
+      return out.add(tmp2.set(-tmp2.z * 2.6 + tmp2.x * 0.9, 1.1, tmp2.x * 2.6 + tmp2.z * 0.9));
+    }
+    return null;
+  }
+
+  // Bloom, if the postprocessing scripts loaded
+  let composer = null, bloom = null;
+  if (THREE.EffectComposer && THREE.UnrealBloomPass) {
+    composer = new THREE.EffectComposer(renderer);
+    composer.addPass(new THREE.RenderPass(scene, camera));
+    bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, 0.62);
+    composer.addPass(bloom);
+  }
+
+  // Framing
+  let W = 1, H = 1, portrait = false, focusR = 1;
+  function resize() {
+    W = app.clientWidth; H = app.clientHeight;
+    if (!W || !H) return;
+    renderer.setSize(W, H, false);
+    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(W, H); }
+    camera.aspect = W / H; camera.updateProjectionMatrix();
+    portrait = W < 720;
+    const s = portrait ? 1.7 : 1;
+    WORLDS.forEach(w => worlds[w.id].holder.scale.setScalar(s));
+    ship.scale.setScalar(s);
+  }
+  new ResizeObserver(resize).observe(app); resize();
+
+  const camPos = new THREE.Vector3(0, 14, 30), camLook = new THREE.Vector3(), wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
+  const off = { x: 0, y: 0 };
+  function overview() {
+    const R = 15.5;                       // outer orbit plus the world's size
+    const elev = portrait ? 1.05 : 0.62;  // steeper on narrow screens so the system fits
+    const hFit = R / (TAN * camera.aspect);
+    const vFit = (R * Math.sin(elev) + 2.5) / TAN;
+    const d = Math.max(hFit, vFit) * 1.05;
+    wantPos.set(0, Math.sin(elev) * d, Math.cos(elev) * d);
+    wantLook.set(0, portrait ? -1.2 : -0.8, 0);
+  }
+
   // Picking
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
-  let hovered = '', down = null, dragId = '';
+  let hovered = '', down = null;
   function pick(e) {
     const r = canvas.getBoundingClientRect();
     ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ptr, camera);
-    for (const id of ORDER) if (ray.intersectObject(exhibits[id].slot, true).length) return id;
-    return '';
+    const hits = [];
+    for (const w of WORLDS) { const h = ray.intersectObject(worlds[w.id].holder, true)[0]; if (h) hits.push([h.distance, w.id]); }
+    let h = ray.intersectObject(shipModel, true)[0]; if (h) hits.push([h.distance, 'ship']);
+    h = ray.intersectObject(sunCore, false)[0]; if (h) hits.push([h.distance, 'about']);
+    // Generous targets: also accept clicks near a world's screen position
+    if (!hits.length) {
+      for (const w of WORLDS) {
+        worldPos(w.id, tmp).project(camera);
+        const dx = (tmp.x - ptr.x) * W / 2, dy = (tmp.y - ptr.y) * H / 2;
+        if (Math.hypot(dx, dy) < 34) hits.push([0, w.id]);
+      }
+    }
+    hits.sort((a, b) => a[0] - b[0]);
+    return hits.length ? hits[0][1] : '';
   }
   canvas.addEventListener('pointermove', e => {
     if (down) {
-      const dx = e.clientX - down.x;
-      if (Math.abs(dx) > 4) down.moved = true;
-      if (down.moved && dragId) { exhibits[dragId].drag += (e.clientX - down.lx) * 0.01; }
-      down.lx = e.clientX;
-      return;
+      if (Math.abs(e.clientX - down.x) > 4) down.moved = true;
+      if (down.moved && selected) {
+        const dx = (e.clientX - down.lx) * 0.01;
+        if (worlds[selected]) worlds[selected].extra += dx; else if (selected === 'ship') shipModel.rotation.y += dx;
+      }
+      down.lx = e.clientX; return;
     }
     hovered = pick(e);
     canvas.style.cursor = hovered ? 'pointer' : 'default';
-    if (!selected) hint.innerHTML = hovered ? '<b>' + EXHIBITS[hovered].title + '</b> · click to open' : 'Click an exhibit to look closer';
+    if (!selected) hint.innerHTML = hovered ? '<b>' + PLACES[hovered].name + '</b>, click to visit' : DEFAULT_HINT;
   });
-  canvas.addEventListener('pointerdown', e => {
-    down = { x: e.clientX, lx: e.clientX, moved: false };
-    dragId = pick(e) || selected;
-    canvas.setPointerCapture(e.pointerId);
-  });
-  canvas.addEventListener('pointerup', e => {
-    if (down && !down.moved) { const id = pick(e); select(id && id !== selected ? id : (id ? id : '')); }
-    down = null; dragId = '';
-  });
-  canvas.addEventListener('pointercancel', () => { down = null; dragId = ''; });
-  canvas.addEventListener('pointerleave', () => { if (!down) { hovered = ''; if (!selected) hint.innerHTML = 'Click an exhibit to look closer'; } });
+  canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, lx: e.clientX, moved: false }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerup', e => { if (down && !down.moved) select(pick(e)); down = null; });
+  canvas.addEventListener('pointercancel', () => { down = null; });
+  canvas.addEventListener('pointerleave', () => { if (!down) { hovered = ''; if (!selected) hint.innerHTML = DEFAULT_HINT; } });
 
-  function resize() {
-    const w = stage.clientWidth, h = stage.clientHeight;
-    if (!w || !h) return;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-  }
-  new ResizeObserver(resize).observe(stage); resize();
-
-  const camPos = new THREE.Vector3(0, 4, 19), camLook = new THREE.Vector3(0, -0.2, -0.6);
-  const wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
-  let t = 0, lastNarrow = null;
+  // Loop
+  const clock = new THREE.Clock(); let time = 0;
   function frame() {
-    t += 1;
-    const narrow = camera.aspect < 1.25;
-    if (narrow !== lastNarrow) { layout(narrow); lastNarrow = narrow; }
-    for (const id of ORDER) exhibits[id].slot.position.lerp(exhibits[id].home, reduceMotion ? 1 : 0.12);
-    if (selected) {
-      const p = exhibits[selected].slot.position;
-      wantPos.set(p.x, p.y + 2.3, p.z + (narrow ? 9 : 7.4));
-      wantLook.set(p.x, p.y + 0.15, p.z);
-    } else if (narrow) {
-      wantPos.set(0, 1.2, Math.max(15, 6.8 / (0.3057 * camera.aspect)));
-      wantLook.set(0, -0.1, 0);
-    } else {
-      wantPos.set(0, 3.2, 15.5);
-      wantLook.set(0, -0.4, -0.6);
+    const dt = Math.min(clock.getDelta(), 0.05); time += dt;
+    const pace = reduce ? 0 : (selected ? 0.25 : 1);
+
+    // Orbits
+    for (const w of WORLDS) {
+      const o = worlds[w.id];
+      w.a += w.speed * dt * pace;
+      o.body.position.set(Math.cos(w.a) * w.r, Math.sin(time * 0.8 + w.r) * (reduce ? 0 : 0.15), Math.sin(w.a) * w.r);
+      o.holder.rotation.y = (reduce ? 0 : time * 0.25) + o.extra;
+      const lit = selected === w.id || hovered === w.id;
+      o.ring.material.opacity += ((lit ? 0.55 : 0.16) - o.ring.material.opacity) * 0.1;
+      o.halo.material.opacity += ((lit ? 0.32 : 0.14) - o.halo.material.opacity) * 0.1;
     }
-    const k = reduceMotion ? 1 : 0.07;
+    if (!reduce) {
+      worlds.reposcout.spinner.rotation.y += dt * 0.6;
+      worlds.learnio.scan.position.y = Math.sin(time * 1.8) * 1.05;
+      sunCore.rotation.y += dt * 0.1;
+    }
+
+    // Ship
+    const goal = shipGoal(tmp);
+    let target;
+    if (goal) target = goal;
+    else if (selected === 'ship') target = shipPos.clone().addScaledVector(shipVel, 0.05);
+    else {
+      patrol += dt * (reduce ? 0 : 0.35);
+      target = tmp.set(Math.cos(patrol) * 3.8, 0.8 + Math.sin(patrol * 2) * 0.3, Math.sin(patrol) * 3.8);
+    }
+    if (reduce) { shipPos.copy(target); }
+    else {
+      const toGoal = tmp2.copy(target).sub(shipPos), dist = toGoal.length();
+      const speed = goal ? Math.min(16, dist * 2.2) : (selected === 'ship' ? 0 : 1.6);
+      const desired = dist > 0.001 ? toGoal.normalize().multiplyScalar(speed) : toGoal.set(0, 0, 0);
+      shipVel.lerp(desired, Math.min(1, dt * (goal ? 2.6 : 3)));
+      shipPos.addScaledVector(shipVel, dt);
+    }
+    ship.position.copy(shipPos);
+    const sp = shipVel.length();
+    if (sp > 0.3) { fwd.lerp(tmp2.copy(shipVel).normalize(), Math.min(1, dt * 4)).normalize(); }
+    else if (goal) { fwd.lerp(worldPos(selected, tmp2).sub(shipPos).setY(0).normalize(), Math.min(1, dt * 2)).normalize(); }
+    ship.lookAt(tmp2.copy(shipPos).add(fwd));
+    shipModel.scale.setScalar(shipModel.scale.x + (1 - shipModel.scale.x) * 0.08);
+    if (!reduce && sp > 0.8) { const back = tmp2.copy(shipPos).addScaledVector(fwd, -1.45 * ship.scale.x); emit(back); if (sp > 6) emit(back); }
+    for (let i = 0; i < TRAIL; i++) {
+      if (tLife[i] <= 0) { tCol[i * 3] = tCol[i * 3 + 1] = tCol[i * 3 + 2] = 0; continue; }
+      tLife[i] -= dt * 1.4;
+      const l = Math.max(0, tLife[i]);
+      tCol.set([0.39 * l, 0.82 * l, 0.78 * l], i * 3);
+    }
+    tGeo.attributes.position.needsUpdate = true; tGeo.attributes.color.needsUpdate = true;
+
+    // Camera
+    const panelOpen = !!selected;
+    if (selected && worlds[selected]) {
+      worldPos(selected, wantLook);
+      tmp2.set(wantLook.x, 0, wantLook.z).normalize();
+      wantPos.copy(wantLook).addScaledVector(tmp2, portrait ? 10.5 : 8.6).add(tmp2.set(0, portrait ? 3.4 : 2.6, 0));
+    } else if (selected === 'ship') {
+      wantLook.copy(shipPos);
+      wantPos.copy(shipPos).add(tmp2.set(3.6, 2.2, 4.6).multiplyScalar(portrait ? 1.5 : 1));
+    } else if (selected === 'about') {
+      wantLook.set(0, 0, 0);
+      wantPos.set(0, 4.5, portrait ? 15 : 11);
+    } else overview();
+    const k = reduce ? 1 : Math.min(1, dt * 2.2);
     camPos.lerp(wantPos, k); camLook.lerp(wantLook, k);
     camera.position.copy(camPos); camera.lookAt(camLook);
 
-    for (const id of ORDER) {
-      const ex = exhibits[id];
-      const active = id === selected, hov = id === hovered && !selected;
-      if (!reduceMotion) ex.spin += active ? 0.004 : 0.002;
-      ex.holder.rotation.y = ex.spin + ex.drag;
-      const target = (active ? 1.12 : hov ? 1.08 : 1) * (id === 'deepspace' ? 1 : 1);
-      ex.slot.scale.setScalar(ex.slot.scale.x + (target - ex.slot.scale.x) * 0.15);
-      if (id === 'deepspace') ex.holder.scale.setScalar(ex.holder.scale.x + (1 - ex.holder.scale.x) * 0.12);
-      ex.holder.position.y = reduceMotion ? 0 : Math.sin(t * 0.02 + ORDER.indexOf(id)) * 0.08;
-    }
-    if (!reduceMotion) {
-      exhibits.reposcout.orbit.rotation.y += 0.006;
-      exhibits.learnio.scan.position.y = Math.sin(t * 0.03) * 1.1;
-    }
-    renderer.render(scene, camera);
+    // Keep the subject clear of the panel: shift the view instead of the camera
+    const wantX = panelOpen && !portrait ? W * 0.17 : 0;
+    const wantY = panelOpen && portrait ? H * 0.15 : 0;
+    off.x += (wantX - off.x) * k; off.y += (wantY - off.y) * k;
+    if (Math.abs(off.x) > 0.5 || Math.abs(off.y) > 0.5) camera.setViewOffset(W, H, off.x, off.y, W, H);
+    else camera.clearViewOffset();
+
+    if (composer) composer.render(); else renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
+  overview(); camPos.copy(wantPos); camLook.copy(wantLook);
   frame();
 })();
 </script>
