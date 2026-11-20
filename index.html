@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Charles Zhang, software engineering student at UBC. Backend performance, developer tools and AI projects.">
+<style>html{color-scheme:dark}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Charles Zhang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Public+Sans:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+/* Layout: the hero is a hangar. Intro on the left, a 3D gallery of four exhibits on the right
+   (one per piece of work); clicking an exhibit flies the camera to it and opens its details
+   in the panel under the stage. Below the hero, a plain reading column for recruiters.
+   Deliberately single dark theme: deep space. */
+:root {
+  color-scheme: dark;
+  --bg: #0C1226;
+  --bg-2: #121a35;
+  --panel: #151e3d;
+  --ink: #E7EBF6;
+  --muted: #929BBA;
+  --rule: #263157;
+  --signal: #F2C14E;
+  --thruster: #63D2C6;
+  --display: "Chakra Petch", "Eurostile", "Segoe UI", sans-serif;
+  --body: "Public Sans", "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+a { color: var(--signal); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; border-radius: 3px; }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
+p { margin: 0; }
+code { font-size: 0.92em; color: var(--thruster); }
+
+.wrap { max-width: 1160px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* Hero */
+.hero {
+  background: radial-gradient(120% 90% at 72% 35%, var(--bg-2) 0%, var(--bg) 70%);
+  margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+  border-bottom: 1px solid var(--rule);
+}
+.hero-inner { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 32px; align-items: start; padding-block: 48px 40px; }
+.intro { display: grid; gap: 18px; max-width: 440px; padding-top: 24px; }
+h1 { font-size: clamp(2.8rem, 6vw, 4.4rem); line-height: 0.95; font-weight: 700; letter-spacing: -0.01em; }
+.lede { font-size: 1.2rem; line-height: 1.45; }
+.meta { color: var(--muted); }
+.links { display: flex; flex-wrap: wrap; gap: 10px 22px; font-weight: 600; }
+
+.gallery { display: grid; gap: 14px; min-width: 0; }
+.stage { position: relative; height: clamp(340px, 52vh, 500px); min-width: 0; }
+.stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+.hint { position: absolute; left: 10px; top: 8px; font-family: var(--display); font-size: 0.9rem; color: var(--muted); pointer-events: none; }
+.hint b { color: var(--ink); font-weight: 600; }
+.nogl { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 24px; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tabs button {
+  font-family: var(--display); font-weight: 600; font-size: 0.95rem;
+  color: var(--ink); background: transparent;
+  border: 1px solid var(--rule); border-radius: 6px; padding: 7px 14px; cursor: pointer;
+}
+.tabs button:hover { border-color: var(--muted); }
+.tabs button[aria-pressed="true"] { background: var(--signal); border-color: var(--signal); color: var(--bg); }
+.tabs .all { color: var(--muted); }
+
+.panel { background: var(--panel); border-radius: 10px; padding: 20px 22px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 28px; min-height: 152px; }
+.panel h3 { font-size: 1.35rem; }
+.panel .stack { color: var(--muted); font-size: 0.92rem; }
+.panel .desc { grid-column: 1; max-width: 60ch; }
+.panel .actions { grid-column: 1; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 4px; font-weight: 600; }
+.panel .metric { grid-column: 2; grid-row: 1 / span 3; text-align: right; display: grid; align-content: start; gap: 2px; }
+.panel .metric .big { font-family: var(--display); font-size: 2.2rem; font-weight: 700; line-height: 1; color: var(--signal); font-variant-numeric: tabular-nums; }
+.panel .metric .what { color: var(--muted); font-size: 0.85rem; max-width: 18ch; margin-left: auto; line-height: 1.35; }
+.panel .rebuild {
+  font-family: var(--display); font-weight: 600; font-size: 0.9rem; color: var(--bg); background: var(--thruster);
+  border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer;
+}
+
+/* Content */
+main { padding-block: 24px 48px; }
+section { margin-top: 64px; display: grid; gap: 22px; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--rule); padding-bottom: 10px; }
+.section-head h2 { font-size: 1.6rem; }
+.section-head p { color: var(--muted); font-size: 0.95rem; }
+.rows { display: grid; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 36px; padding-block: 26px; border-bottom: 1px solid var(--rule); }
+.row:last-child { border-bottom: 0; }
+.row-main { display: grid; gap: 10px; min-width: 0; }
+.row-title { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.row-title h3 { font-size: 1.3rem; }
+.row-title h3 a { color: var(--ink); text-decoration-color: var(--signal); }
+.row-sub { color: var(--muted); font-size: 0.95rem; }
+.row ul { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 68ch; }
+.row li::marker { color: var(--thruster); }
+.result { display: grid; align-content: start; gap: 4px; text-align: right; }
+.result .big { font-family: var(--display); font-size: 2.3rem; font-weight: 700; line-height: 1; color: var(--signal); font-variant-numeric: tabular-nums; }
+.result .what { color: var(--muted); font-size: 0.85rem; line-height: 1.35; }
+.tag { font-size: 0.8rem; font-weight: 600; color: var(--thruster); border: 1px solid currentColor; border-radius: 999px; padding: 1px 10px; white-space: nowrap; }
+.skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 44px; }
+.skills div { display: grid; gap: 4px; }
+.skills h3 { font-size: 1.05rem; }
+.skills p { color: var(--muted); }
+footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: 0.9rem; }
+
+@media (max-width: 860px) {
+  .hero-inner { grid-template-columns: 1fr; padding-block: 36px 28px; gap: 16px; }
+  .intro { padding-top: 0; }
+  .stage { height: 360px; }
+  .panel { grid-template-columns: 1fr; }
+  .panel .metric { grid-column: 1; grid-row: auto; text-align: left; grid-template-columns: auto 1fr; align-items: baseline; gap: 10px; }
+  .panel .metric .what { margin-left: 0; max-width: none; }
+  .row { grid-template-columns: 1fr; gap: 12px; }
+  .result { text-align: left; grid-template-columns: auto 1fr; align-items: baseline; gap: 10px; }
+  .skills { grid-template-columns: 1fr; }
+  section { margin-top: 52px; }
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap hero-inner">
+    <div class="intro">
+      <h1>Charles Zhang</h1>
+      <p class="lede">I build backend systems and developer tools, and I find out why they're slow before I fix them.</p>
+      <p class="meta">Computer Science and Statistics at UBC, graduating May 2028. Open source contributor to Apache Airflow, previously a Software Development Engineer Intern at Optum. Looking for Summer 2027 internships.</p>
+      <div class="links">
+        <a href="https://github.com/czhang06">GitHub</a>
+        <a href="https://www.linkedin.com/in/charles-zhang-cz0615">LinkedIn</a>
+        <a href="https://github.com/apache/airflow/pulls?q=author:czhang06">Airflow PRs</a>
+      </div>
+    </div>
+
+    <div class="gallery">
+      <div class="stage" id="stage">
+        <canvas id="hangar" aria-label="A 3D gallery with one object for each project. Use the buttons below the gallery to open each one."></canvas>
+        <p class="hint" id="hint">Click an exhibit to look closer</p>
+      </div>
+      <div class="tabs" role="group" aria-label="Projects">
+        <button type="button" data-id="airflow" aria-pressed="false">Airflow</button>
+        <button type="button" data-id="reposcout" aria-pressed="false">RepoScout</button>
+        <button type="button" data-id="learnio" aria-pressed="false">LearnIO</button>
+        <button type="button" data-id="deepspace" aria-pressed="false">Deep Space</button>
+        <button type="button" class="all" data-id="" aria-pressed="true">All exhibits</button>
+      </div>
+      <div class="panel" id="panel" aria-live="polite"></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section aria-labelledby="work">
+    <div class="section-head"><h2 id="work">Work</h2><p>Code other people depend on</p></div>
+    <div class="rows">
+      <article class="row">
+        <div class="row-main">
+          <div class="row-title"><h3>Apache Airflow</h3><span class="tag">2 PRs in review</span></div>
+          <p class="row-sub">Open source contributor · Nov 2026 to now</p>
+          <ul>
+            <li>Built a pytest plugin that profiles SQLAlchemy lazy loads per request across Airflow's 3,200+ API tests, ranking endpoints that load the same relationship once per row.</li>
+            <li>Fixed an N+1 query in the FastAPI REST API, where endpoints that clear or update task instances loaded each note separately. Eager loading with <code>joinedload</code> cut it to one query, with a query-count regression test.</li>
+            <li>Fixed a second N+1 in the UI Dags endpoint, where pending human-in-the-loop actions loaded each task's note and Dag version separately.</li>
+          </ul>
+        </div>
+        <div class="result"><span class="big">N→1</span><span class="what">queries per request on the fixed endpoints</span></div>
+      </article>
+      <article class="row">
+        <div class="row-main">
+          <div class="row-title"><h3>Optum</h3></div>
+          <p class="row-sub">Software Development Engineer Intern · Jan to Aug 2026 · Richmond, BC</p>
+          <ul>
+            <li>Automated 30+ manual test workflows in C#/.NET with Selenium and Docker for the user portal and the hospital administration interface.</li>
+            <li>Verified 50+ features and API endpoints after a Cloud SQL to Spanner migration, writing automated C# API tests and using Google Cloud monitoring to check payloads, responses and data integrity.</li>
+          </ul>
+        </div>
+        <div class="result"><span class="big">10 min→90 s</span><span class="what">per test, by hand vs. automated (20 to 90 s)</span></div>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="projects">
+    <div class="section-head"><h2 id="projects">Projects</h2><p>Each one measured, not guessed</p></div>
+    <div class="rows">
+      <article class="row">
+        <div class="row-main">
+          <div class="row-title"><h3><a href="https://github.com/czhang06/reposcout">RepoScout</a></h3></div>
+          <p class="row-sub">Python, LangGraph, LangChain, Claude API, FastAPI</p>
+          <ul>
+            <li>A LangGraph agent that answers questions about a large Python codebase with file and line citations, using five tools (code, docs and 701 merged PRs, file reads, symbol lookup) under tool and token budgets.</li>
+            <li>Hybrid retrieval (BM25 with an identifier-aware tokenizer plus embeddings, fused with RRF) raised MRR@10 from 0.50 to 0.61 over vector search on an 82-question eval set built from real Airflow bug fixes. I dropped a reranker that added 80x latency for no significant gain.</li>
+            <li>Against plain RAG, the agent cited a file the real fix changed in 95% of questions versus 82%. A verify step rejects citations the code doesn't back up.</li>
+          </ul>
+        </div>
+        <div class="result"><span class="big">0.50→0.61</span><span class="what">MRR@10 over vector search, 95% CI excludes 0</span></div>
+      </article>
+      <article class="row">
+        <div class="row-main">
+          <div class="row-title"><h3><a href="https://github.com/czhang06/learnio-v2">LearnIO</a></h3><a href="https://learnio-v2.vercel.app">Live site</a></div>
+          <p class="row-sub">FastAPI, PostgreSQL, k6, pytest</p>
+          <ul>
+            <li>A study service that ingests exam PDFs, extracts and deduplicates questions by content hash, and builds practice exams filtered by topic and difficulty.</li>
+            <li>Load-tested on 500k questions. Removing an N+1 query, keyset pagination and an indexed random key cut median listing latency from 811 to 248 ms, raised throughput 3.4x and made exam generation 3.7x faster.</li>
+          </ul>
+        </div>
+        <div class="result"><span class="big">3.3x</span><span class="what">faster median listing latency</span></div>
+      </article>
+      <article class="row">
+        <div class="row-main">
+          <div class="row-title"><h3><a href="https://github.com/czhang06/deep-space">Deep Space</a></h3></div>
+          <p class="row-sub">Electron, TypeScript, React, Three.js, GLSL</p>
+          <ul>
+            <li>A Windows tray app that grows a procedurally generated 3D battleship from focused time, classifying the foreground app from user rules, process names and game install paths. Window titles are never stored.</li>
+            <li>A seeded, deterministic ship generator, a GLSL plating shader and instanced meshes that render a 171-part ship at about 60 fps, with 47 unit tests.</li>
+            <li>Sandboxed renderers, a strict CSP, validated IPC, a custom <code>app://</code> protocol, and automatic updates from GitHub Releases verified with SHA-512.</li>
+          </ul>
+        </div>
+        <div class="result"><span class="big">~60 fps</span><span class="what">for a 171-part ship</span></div>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="skills">
+    <div class="section-head"><h2 id="skills">Skills</h2></div>
+    <div class="skills">
+      <div><h3>Languages</h3><p>Python, TypeScript and JavaScript, Java, C++, C#, SQL, GLSL</p></div>
+      <div><h3>Frameworks</h3><p>FastAPI, .NET, React, Next.js, Electron, Three.js, SQLAlchemy, Selenium, pytest</p></div>
+      <div><h3>AI and data</h3><p>LangGraph, LangChain, Claude API, hybrid RAG, LLM-as-judge evals, pandas, NumPy, bootstrap testing</p></div>
+      <div><h3>Tools</h3><p>PostgreSQL, Docker, Google Cloud (Cloud SQL, Spanner), Firebase, Git, Linux, k6, JIRA</p></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Charles Zhang · Vancouver, BC</span>
+    <span>The ship in the gallery is a small web version of Deep Space's generator.</span>
+  </footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  const EXHIBITS = {
+    airflow: {
+      title: 'Apache Airflow', stack: 'Open source · Python, FastAPI, SQLAlchemy, pytest',
+      desc: 'I built a pytest plugin that counts lazy database loads per request across 3,200+ API tests, then used it to find and fix N+1 queries in the REST API and UI endpoints. Each fix has a query-count regression test.',
+      big: 'N→1', what: 'queries per request on the fixed endpoints',
+      links: [['My pull requests', 'https://github.com/apache/airflow/pulls?q=author:czhang06']]
+    },
+    reposcout: {
+      title: 'RepoScout', stack: 'Python, LangGraph, LangChain, Claude API, FastAPI',
+      desc: 'An agent that answers questions about a large codebase with file and line citations. Hybrid BM25 and embedding search beat vector search on 82 questions built from real Airflow bug fixes, and a verify step rejects citations the code doesn’t back up.',
+      big: '0.50→0.61', what: 'MRR@10 over vector search',
+      links: [['Code on GitHub', 'https://github.com/czhang06/reposcout']]
+    },
+    learnio: {
+      title: 'LearnIO', stack: 'FastAPI, PostgreSQL, k6, pytest',
+      desc: 'A study service that turns exam PDFs into practice exams. Load-tested on 500k questions, then fixed an N+1 query, added keyset pagination and replaced a full-table random sort.',
+      big: '3.3x', what: 'faster median listing latency (811 to 248 ms)',
+      links: [['Live site', 'https://learnio-v2.vercel.app'], ['Code on GitHub', 'https://github.com/czhang06/learnio-v2']]
+    },
+    deepspace: {
+      title: 'Deep Space', stack: 'Electron, TypeScript, React, Three.js, GLSL',
+      desc: 'A desktop app that grows a procedurally generated battleship from your focused time. This exhibit runs a small web version of its seeded generator: modules dock onto the keel with collision checks, and the same seed always builds the same ship.',
+      big: '~60 fps', what: 'for a 171-part ship in the real app',
+      links: [['Code on GitHub', 'https://github.com/czhang06/deep-space']], rebuild: true
+    }
+  };
+  const ORDER = ['airflow', 'reposcout', 'learnio', 'deepspace'];
+
+  const stage = document.getElementById('stage');
+  const canvas = document.getElementById('hangar');
+  const hint = document.getElementById('hint');
+  const panel = document.getElementById('panel');
+  const tabs = [...document.querySelectorAll('.tabs button')];
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let selected = '';
+  let shipSeed = 1 + Math.floor(Math.random() * 99999);
+  let shipParts = 0;
+
+  function renderPanel() {
+    tabs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === selected)));
+    if (!selected) {
+      panel.innerHTML = '<div class="desc"><h3>Four exhibits</h3><p class="stack" style="margin-top:6px">Airflow, RepoScout, LearnIO and Deep Space</p></div>' +
+        '<p class="desc">Each object stands for one piece of my work. Click one in the hangar, or use the buttons above, to fly over and see what it is and what it measured.</p>';
+      hint.innerHTML = 'Click an exhibit to look closer';
+      return;
+    }
+    const e = EXHIBITS[selected];
+    let html = '<div class="desc"><h3>' + e.title + '</h3><p class="stack" style="margin-top:4px">' + e.stack + '</p></div>' +
+      '<div class="metric"><span class="big">' + e.big + '</span><span class="what">' + e.what + '</span></div>' +
+      '<p class="desc">' + e.desc + '</p><div class="actions">' +
+      e.links.map(l => '<a href="' + l[1] + '">' + l[0] + '</a>').join('');
+    if (e.rebuild) html += '<button type="button" class="rebuild" id="rebuild">Build a new ship</button><span class="stack">Seed <b>' + shipSeed + '</b> · ' + shipParts + ' parts</span>';
+    html += '</div>';
+    panel.innerHTML = html;
+    hint.innerHTML = '<b>' + e.title + '</b> · drag to rotate';
+    const rb = document.getElementById('rebuild');
+    if (rb) rb.addEventListener('click', () => { shipSeed = 1 + Math.floor(Math.random() * 99999); rebuildShip(); renderPanel(); });
+  }
+
+  function select(id) { selected = id; renderPanel(); }
+  tabs.forEach(b => b.addEventListener('click', () => select(b.dataset.id)));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && selected) select(''); });
+
+  let rebuildShip = () => {};
+  renderPanel();
+
+  if (!window.THREE) { fallback(); return; }
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); }
+  catch (err) { fallback(); return; }
+  function fallback() {
+    const d = document.createElement('div');
+    d.className = 'nogl';
+    d.textContent = 'The 3D gallery needs WebGL, which this browser has turned off. The buttons below still open each project.';
+    stage.appendChild(d); canvas.hidden = true; hint.hidden = true;
+  }
+
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x000000, 0);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 400);
+
+  scene.add(new THREE.HemisphereLight(0xcfd8ff, 0x1a2040, 0.8));
+  const sun = new THREE.DirectionalLight(0xfff0d8, 1.1); sun.position.set(10, 16, 12); scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x63d2c6, 0.5); rim.position.set(-12, 5, -10); scene.add(rim);
+
+  (function stars() {
+    const n = 1300, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const u = Math.random() * 2 - 1, t = Math.random() * Math.PI * 2, r = 80 + Math.random() * 40, s = Math.sqrt(1 - u * u);
+      pos[i * 3] = r * s * Math.cos(t); pos[i * 3 + 1] = r * u; pos[i * 3 + 2] = r * s * Math.sin(t);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xc9d2ee, size: 0.3, transparent: true, opacity: 0.8 })));
+  })();
+
+  const M = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.55, metalness: 0.3, flatShading: true }, o));
+  const mats = {
+    hull: M({ color: 0x9aa6c4 }), dark: M({ color: 0x5a6688 }), deck: M({ color: 0x737f9f }),
+    signal: M({ color: 0xf2c14e, metalness: 0.2 }),
+    window: new THREE.MeshStandardMaterial({ color: 0x0f2b30, emissive: 0x63d2c6, emissiveIntensity: 1.1 }),
+    glow: new THREE.MeshStandardMaterial({ color: 0x12353a, emissive: 0x63d2c6, emissiveIntensity: 1.6 }),
+    hot: new THREE.MeshStandardMaterial({ color: 0x3a2a08, emissive: 0xf2c14e, emissiveIntensity: 1.2 }),
+    pad: new THREE.MeshStandardMaterial({ color: 0x18213f, emissive: 0x63d2c6, emissiveIntensity: 0.06, roughness: 0.85, metalness: 0.2 })
+  };
+
+  // Exhibit slots along a gentle arc
+  const SPACING = 4.6;
+  const exhibits = {};
+  ORDER.forEach((id, i) => {
+    const slot = new THREE.Group();
+    const x = (i - 1.5) * SPACING;
+    slot.position.set(x, 0, -Math.abs(i - 1.5) * 0.9);
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.85, 0.18, 40), mats.pad);
+    pad.position.y = -1.55; slot.add(pad);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.03, 8, 64), mats.glow);
+    ring.rotation.x = Math.PI / 2; ring.position.y = -1.45; slot.add(ring);
+    const holder = new THREE.Group(); slot.add(holder);
+    scene.add(slot);
+    exhibits[id] = { slot, holder, spin: 0, drag: 0, hover: 0, home: new THREE.Vector3() };
+  });
+  // Wide stages show one row; narrow ones a 2x2 grid
+  function layout(narrow) {
+    ORDER.forEach((id, i) => {
+      const h = exhibits[id].home;
+      if (narrow) h.set((i % 2 ? 1 : -1) * 2.4, i < 2 ? 2.3 : -2.3, 0);
+      else h.set((i - 1.5) * SPACING, 0, -Math.abs(i - 1.5) * 0.9);
+    });
+  }
+
+  function fit(group, target) {
+    const bb = new THREE.Box3().setFromObject(group);
+    const size = bb.getSize(new THREE.Vector3());
+    const c = bb.getCenter(new THREE.Vector3());
+    const s = target / Math.max(size.x, size.y, size.z);
+    const wrap = new THREE.Group();
+    group.position.sub(c);
+    wrap.add(group); wrap.scale.setScalar(s);
+    return wrap;
+  }
+  const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
+
+  // Airflow: a small DAG of tasks, one path lit
+  (function () {
+    const g = new THREE.Group();
+    const nodes = [[-2.4, 0, 0], [-0.8, 1.1, 0.3], [-0.8, -1.1, -0.3], [0.8, 0.6, 0], [0.8, -1.2, 0.4], [2.4, 0, 0]];
+    const edges = [[0, 1], [0, 2], [1, 3], [2, 3], [2, 4], [3, 5], [4, 5]];
+    const lit = new Set(['0-2', '2-3', '3-5']);
+    nodes.forEach((p, i) => g.add(mesh(new THREE.BoxGeometry(0.9, 0.55, 0.55), (i === 0 || i === 5) ? mats.signal : mats.hull, ...p)));
+    edges.forEach(([a, b]) => {
+      const A = new THREE.Vector3(...nodes[a]), B = new THREE.Vector3(...nodes[b]);
+      const len = A.distanceTo(B) - 0.8;
+      const rod = mesh(new THREE.CylinderGeometry(0.05, 0.05, len, 6), lit.has(a + '-' + b) ? mats.glow : mats.dark);
+      rod.position.copy(A.clone().add(B).multiplyScalar(0.5));
+      rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
+      g.add(rod);
+    });
+    exhibits.airflow.holder.add(fit(g, 3));
+  })();
+
+  // RepoScout: a search dish sweeping a field of results, one result lit
+  (function () {
+    const g = new THREE.Group();
+    g.add(mesh(new THREE.CylinderGeometry(0.12, 0.25, 1.6, 10), mats.dark, 0, -0.6, 0));
+    const dish = mesh(new THREE.SphereGeometry(1.3, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.32), mats.hull, 0, 0.9, 0);
+    dish.rotation.x = Math.PI; g.add(dish);
+    g.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 6), mats.dark, 0, 0.6, 0));
+    g.add(mesh(new THREE.SphereGeometry(0.12, 12, 8), mats.glow, 0, 1.15, 0));
+    const orbit = new THREE.Group(); orbit.name = 'orbit';
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * Math.PI * 2, r = 1.9 + (i % 3) * 0.25;
+      orbit.add(mesh(new THREE.OctahedronGeometry(i === 2 ? 0.2 : 0.13), i === 2 ? mats.hot : mats.deck, Math.cos(a) * r, -0.3 + (i % 2) * 0.5, Math.sin(a) * r));
+    }
+    g.add(orbit);
+    exhibits.reposcout.holder.add(fit(g, 3.2));
+    exhibits.reposcout.orbit = orbit;
+  })();
+
+  // LearnIO: an indexed data core, a stack of platters with a scanning ring
+  (function () {
+    const g = new THREE.Group();
+    for (let i = 0; i < 6; i++) {
+      g.add(mesh(new THREE.CylinderGeometry(1, 1, 0.26, 32), i === 3 ? mats.signal : (i % 2 ? mats.deck : mats.hull), 0, i * 0.4 - 1, 0));
+    }
+    g.add(mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.6, 12), mats.glow, 0, 0, 0));
+    const ring = mesh(new THREE.TorusGeometry(1.35, 0.045, 8, 64), mats.glow, 0, 0, 0);
+    ring.rotation.x = Math.PI / 2; ring.name = 'scan'; g.add(ring);
+    exhibits.learnio.holder.add(fit(g, 2.8));
+    exhibits.learnio.scan = ring;
+  })();
+
+  // Deep Space: the seeded ship generator
+  function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function buildShip(seed) {
+    const rng = mulberry32(seed), R = (a, b) => a + Math.floor(rng() * (b - a + 1));
+    const ship = new THREE.Group(), occ = new Set(); let parts = 0;
+    const key = (x, y, z) => x + ',' + y + ',' + z;
+    const fits = (x0, y0, z0, w, h, d) => { for (let x = x0; x < x0 + w; x++) for (let y = y0; y < y0 + h; y++) for (let z = z0; z < z0 + d; z++) if (occ.has(key(x, y, z))) return false; return true; };
+    const mark = (x0, y0, z0, w, h, d) => { for (let x = x0; x < x0 + w; x++) for (let y = y0; y < y0 + h; y++) for (let z = z0; z < z0 + d; z++) occ.add(key(x, y, z)); };
+    const box = (x, y, z, w, h, d, mat) => { const m = mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z); ship.add(m); parts++; return m; };
+    const dock = (x0, y0, z0, w, h, d, mat) => { if (!fits(x0, y0, z0, w, h, d)) return false; mark(x0, y0, z0, w, h, d); box(x0 + w / 2, y0 + h / 2, z0 + d / 2, w * 0.97, h * 0.97, d * 0.97, mat); return true; };
+    const dockPair = (x0, y0, z0, w, h, d, mat) => { const xm = -x0 - w; if (!fits(x0, y0, z0, w, h, d) || !fits(xm, y0, z0, w, h, d)) return false; dock(x0, y0, z0, w, h, d, mat); dock(xm, y0, z0, w, h, d, mat); return true; };
+
+    const L = R(11, 16);
+    for (let z = 0; z < L; z++) {
+      dock(-1, -1, z, 2, rng() < 0.3 ? 3 : 2, 1, z % 4 === 0 ? mats.dark : mats.hull);
+      if (rng() < 0.55) { const wy = R(-1, 0) + 0.5; box(1.02, wy, z + 0.5, 0.06, 0.18, 0.55, mats.window); box(-1.02, wy, z + 0.5, 0.06, 0.18, 0.55, mats.window); }
+    }
+    for (let z = 3; z < L - 1; z += R(4, 6)) box(0, 0, z, 2.08, 2.08, 0.16, mats.signal);
+    const nose = mesh(new THREE.ConeGeometry(1.45, 3.2, 4), mats.hull, 0, 0, L + 1.6);
+    nose.rotation.x = Math.PI / 2; nose.rotation.y = Math.PI / 4; ship.add(nose); parts++;
+    for (let z = 1; z < L - 1; z++) if (rng() < 0.45) {
+      const w = R(1, 2), h = R(1, 2), d = R(1, 3), y = R(-1, 0);
+      if (dockPair(1, y, z, w, h, d, rng() < 0.5 ? mats.dark : mats.deck) && rng() < 0.35) dockPair(1 + w, y, z, 1, 1, Math.max(1, d - 1), mats.hull);
+    }
+    for (let z = 2; z < L - 2; z++) if (rng() < 0.3) dock(-1, 1, z, 2, 1, R(1, 2), mats.deck);
+    const bz = Math.max(1, Math.floor(L * 0.28));
+    if (dock(-1, 1, bz, 2, 2, 2, mats.hull)) { dock(-1, 3, bz, 2, 1, 1, mats.dark); box(0, 2.6, bz + 2.03, 1.6, 0.2, 0.06, mats.window); }
+    for (let z = bz + 3; z < L - 1; z += R(2, 4)) {
+      if (!fits(-1, 1, z, 2, 1, 1)) continue;
+      mark(-1, 1, z, 2, 1, 1);
+      ship.add(mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.55, 10), mats.dark, 0, 1.28, z + 0.5)); parts++;
+      for (const off of [-0.22, 0.22]) { const b = mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.8, 6), mats.hull, off, 1.38, z + 1.3); b.rotation.x = Math.PI / 2; ship.add(b); parts++; }
+    }
+    const ex = rng() < 0.7 ? [0, 1.6, -1.6] : [0];
+    for (const x of ex) {
+      const bell = mesh(new THREE.CylinderGeometry(0.55, 0.8, 1.2, 12), mats.dark, x, 0, -0.55); bell.rotation.x = Math.PI / 2; ship.add(bell);
+      const flame = mesh(new THREE.CircleGeometry(0.62, 16), mats.glow, x, 0, -1.16); flame.rotation.y = Math.PI; ship.add(flame); parts += 2;
+    }
+    shipParts = parts;
+    const wrap = fit(ship, 3.6);
+    wrap.rotation.y = Math.PI / 2;
+    return wrap;
+  }
+  rebuildShip = function () {
+    const h = exhibits.deepspace.holder;
+    while (h.children.length) { const c = h.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+    h.add(buildShip(shipSeed));
+    h.scale.setScalar(reduceMotion ? 1 : 0.8);
+  };
+  rebuildShip();
+
+  // Picking
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+  let hovered = '', down = null, dragId = '';
+  function pick(e) {
+    const r = canvas.getBoundingClientRect();
+    ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ptr, camera);
+    for (const id of ORDER) if (ray.intersectObject(exhibits[id].slot, true).length) return id;
+    return '';
+  }
+  canvas.addEventListener('pointermove', e => {
+    if (down) {
+      const dx = e.clientX - down.x;
+      if (Math.abs(dx) > 4) down.moved = true;
+      if (down.moved && dragId) { exhibits[dragId].drag += (e.clientX - down.lx) * 0.01; }
+      down.lx = e.clientX;
+      return;
+    }
+    hovered = pick(e);
+    canvas.style.cursor = hovered ? 'pointer' : 'default';
+    if (!selected) hint.innerHTML = hovered ? '<b>' + EXHIBITS[hovered].title + '</b> · click to open' : 'Click an exhibit to look closer';
+  });
+  canvas.addEventListener('pointerdown', e => {
+    down = { x: e.clientX, lx: e.clientX, moved: false };
+    dragId = pick(e) || selected;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointerup', e => {
+    if (down && !down.moved) { const id = pick(e); select(id && id !== selected ? id : (id ? id : '')); }
+    down = null; dragId = '';
+  });
+  canvas.addEventListener('pointercancel', () => { down = null; dragId = ''; });
+  canvas.addEventListener('pointerleave', () => { if (!down) { hovered = ''; if (!selected) hint.innerHTML = 'Click an exhibit to look closer'; } });
+
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(stage); resize();
+
+  const camPos = new THREE.Vector3(0, 4, 19), camLook = new THREE.Vector3(0, -0.2, -0.6);
+  const wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
+  let t = 0, lastNarrow = null;
+  function frame() {
+    t += 1;
+    const narrow = camera.aspect < 1.25;
+    if (narrow !== lastNarrow) { layout(narrow); lastNarrow = narrow; }
+    for (const id of ORDER) exhibits[id].slot.position.lerp(exhibits[id].home, reduceMotion ? 1 : 0.12);
+    if (selected) {
+      const p = exhibits[selected].slot.position;
+      wantPos.set(p.x, p.y + 2.3, p.z + (narrow ? 9 : 7.4));
+      wantLook.set(p.x, p.y + 0.15, p.z);
+    } else if (narrow) {
+      wantPos.set(0, 1.2, Math.max(15, 6.8 / (0.3057 * camera.aspect)));
+      wantLook.set(0, -0.1, 0);
+    } else {
+      wantPos.set(0, 3.2, 15.5);
+      wantLook.set(0, -0.4, -0.6);
+    }
+    const k = reduceMotion ? 1 : 0.07;
+    camPos.lerp(wantPos, k); camLook.lerp(wantLook, k);
+    camera.position.copy(camPos); camera.lookAt(camLook);
+
+    for (const id of ORDER) {
+      const ex = exhibits[id];
+      const active = id === selected, hov = id === hovered && !selected;
+      if (!reduceMotion) ex.spin += active ? 0.004 : 0.002;
+      ex.holder.rotation.y = ex.spin + ex.drag;
+      const target = (active ? 1.12 : hov ? 1.08 : 1) * (id === 'deepspace' ? 1 : 1);
+      ex.slot.scale.setScalar(ex.slot.scale.x + (target - ex.slot.scale.x) * 0.15);
+      if (id === 'deepspace') ex.holder.scale.setScalar(ex.holder.scale.x + (1 - ex.holder.scale.x) * 0.12);
+      ex.holder.position.y = reduceMotion ? 0 : Math.sin(t * 0.02 + ORDER.indexOf(id)) * 0.08;
+    }
+    if (!reduceMotion) {
+      exhibits.reposcout.orbit.rotation.y += 0.006;
+      exhibits.learnio.scan.position.y = Math.sin(t * 0.03) * 1.1;
+    }
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  frame();
+})();
+</script>
+</body>
+</html>
