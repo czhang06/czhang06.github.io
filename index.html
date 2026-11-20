@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Charles Zhang, software engineering student at UBC. A small star system of the things I have built.">
-<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}</style>
+<style>[hidden]{display:none!important}</style>
 <title>Charles Zhang</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -209,7 +209,8 @@ button { font: inherit; color: inherit; }
     const rb = document.getElementById('rebuild');
     if (rb) rb.addEventListener('click', () => { shipSeed = 1 + Math.floor(Math.random() * 99999); rebuildShip(); renderPanel(); });
   }
-  function select(id) { selected = id; renderPanel(); }
+  let onSelect = () => {};
+  function select(id) { if (id !== selected) { selected = id; onSelect(); } renderPanel(); }
   dockBtns.forEach(b => b.addEventListener('click', () => select(selected === b.dataset.id ? '' : b.dataset.id)));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && selected) select(''); });
   renderPanel();
@@ -455,6 +456,8 @@ button { font: inherit; color: inherit; }
 
   const camPos = new THREE.Vector3(0, 14, 30), camLook = new THREE.Vector3(), wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
   const off = { x: 0, y: 0 };
+  let fly = null;
+  onSelect = () => { fly = { t: 0, p: camPos.clone(), l: camLook.clone(), f: camera.fov }; };
   function overview() {
     const R = 15.5;                       // outer orbit plus the world's size
     const elev = portrait ? 1.05 : 0.62;  // steeper on narrow screens so the system fits
@@ -531,17 +534,18 @@ button { font: inherit; color: inherit; }
     const goal = shipGoal(tmp);
     let target;
     if (goal) target = goal;
-    else if (selected === 'ship') target = shipPos.clone().addScaledVector(shipVel, 0.05);
     else {
-      patrol += dt * (reduce ? 0 : 0.35);
+      // Home is a patrol loop around the star; while the ship itself is selected it holds still there
+      if (selected !== 'ship') patrol += dt * (reduce ? 0 : 0.35);
       target = tmp.set(Math.cos(patrol) * 3.8, 0.8 + Math.sin(patrol * 2) * 0.3, Math.sin(patrol) * 3.8);
     }
-    if (reduce) { shipPos.copy(target); }
-    else {
+    {
       const toGoal = tmp2.copy(target).sub(shipPos), dist = toGoal.length();
-      const speed = goal ? Math.min(16, dist * 2.2) : (selected === 'ship' ? 0 : 1.6);
+      // Travel fast when away from where it should be, then settle into a slow cruise
+      const far = goal || dist > 1.2;
+      const speed = far ? Math.min(16, dist * 2.2) : (selected === 'ship' ? dist * 2 : 1.6);
       const desired = dist > 0.001 ? toGoal.normalize().multiplyScalar(speed) : toGoal.set(0, 0, 0);
-      shipVel.lerp(desired, Math.min(1, dt * (goal ? 2.6 : 3)));
+      shipVel.lerp(desired, Math.min(1, dt * (far ? 2.6 : 3)));
       shipPos.addScaledVector(shipVel, dt);
     }
     ship.position.copy(shipPos);
@@ -550,7 +554,7 @@ button { font: inherit; color: inherit; }
     else if (goal) { fwd.lerp(worldPos(selected, tmp2).sub(shipPos).setY(0).normalize(), Math.min(1, dt * 2)).normalize(); }
     ship.lookAt(tmp2.copy(shipPos).add(fwd));
     shipModel.scale.setScalar(shipModel.scale.x + (1 - shipModel.scale.x) * 0.08);
-    if (!reduce && sp > 0.8) { const back = tmp2.copy(shipPos).addScaledVector(fwd, -1.45 * ship.scale.x); emit(back); if (sp > 6) emit(back); }
+    if (sp > 0.8) { const back = tmp2.copy(shipPos).addScaledVector(fwd, -1.45 * ship.scale.x); emit(back); if (sp > 6) emit(back); }
     for (let i = 0; i < TRAIL; i++) {
       if (tLife[i] <= 0) { tCol[i * 3] = tCol[i * 3 + 1] = tCol[i * 3 + 2] = 0; continue; }
       tLife[i] -= dt * 1.4;
@@ -564,7 +568,7 @@ button { font: inherit; color: inherit; }
     if (selected && worlds[selected]) {
       worldPos(selected, wantLook);
       tmp2.set(wantLook.x, 0, wantLook.z).normalize();
-      wantPos.copy(wantLook).addScaledVector(tmp2, portrait ? 10.5 : 8.6).add(tmp2.set(0, portrait ? 3.4 : 2.6, 0));
+      wantPos.copy(wantLook).addScaledVector(tmp2, portrait ? 11 : 9).add(tmp2.set(0, portrait ? 3.2 : 2.2, 0));
     } else if (selected === 'ship') {
       wantLook.copy(shipPos);
       wantPos.copy(shipPos).add(tmp2.set(3.6, 2.2, 4.6).multiplyScalar(portrait ? 1.5 : 1));
@@ -572,8 +576,22 @@ button { font: inherit; color: inherit; }
       wantLook.set(0, 0, 0);
       wantPos.set(0, 4.5, portrait ? 15 : 11);
     } else overview();
-    const k = reduce ? 1 : Math.min(1, dt * 2.2);
-    camPos.lerp(wantPos, k); camLook.lerp(wantLook, k);
+    // Flights answer a click, so they play even with reduced motion; only ambient motion stops
+    const k = Math.min(1, dt * 2.2);
+    const wantFov = selected ? 26 : 40;
+    if (fly) {
+      // Eased flight: slow start, quick middle, gentle landing, with a slight lens zoom
+      fly.t = Math.min(1, fly.t + dt / (selected ? 2.8 : 1.8));
+      const e = fly.t < 0.5 ? 4 * fly.t * fly.t * fly.t : 1 - Math.pow(-2 * fly.t + 2, 3) / 2;
+      camPos.copy(fly.p).lerp(wantPos, e);
+      camLook.copy(fly.l).lerp(wantLook, e);
+      camera.fov = fly.f + (wantFov - fly.f) * e;
+      if (fly.t >= 1) fly = null;
+    } else {
+      camPos.lerp(wantPos, k); camLook.lerp(wantLook, k);
+      camera.fov += (wantFov - camera.fov) * k;
+    }
+    camera.updateProjectionMatrix();
     camera.position.copy(camPos); camera.lookAt(camLook);
 
     // Keep the subject clear of the panel: shift the view instead of the camera
