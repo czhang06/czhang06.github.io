@@ -149,14 +149,30 @@ button { font: inherit; color: inherit; }
   <aside class="panel closed" id="panel" aria-live="polite"></aside>
 </main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+// three.js and the post-processing addons. On failure THREE stays null and the page
+// falls back to the dock and panels without the 3D scene.
+let THREE = null;
+try {
+  const mods = await Promise.all([
+    import('three'),
+    import('three/addons/postprocessing/EffectComposer.js'),
+    import('three/addons/postprocessing/RenderPass.js'),
+    import('three/addons/postprocessing/UnrealBloomPass.js'),
+    import('three/addons/postprocessing/ShaderPass.js'),
+    import('three/addons/postprocessing/OutputPass.js'),
+    import('three/addons/shaders/VignetteShader.js'),
+    import('three/addons/environments/RoomEnvironment.js')
+  ]);
+  THREE = Object.assign({}, ...mods);
+} catch (e) { THREE = null; }
+
 (function () {
   const PLACES = {
     airflow: {
@@ -233,7 +249,7 @@ button { font: inherit; color: inherit; }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && selected) select(''); });
   renderPanel();
 
-  if (!window.THREE) return fallback();
+  if (!THREE) return fallback();
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { return fallback(); }
   function fallback() {
@@ -244,15 +260,27 @@ button { font: inherit; color: inherit; }
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.setClearColor(0x060a19, 1);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x060a19, 0.0045);
+  // A soft studio environment gives the metal something to reflect
+  {
+    const pmrem = new THREE.PMREMGenerator(renderer), room = new THREE.RoomEnvironment();
+    scene.environment = pmrem.fromScene(room, 0.04).texture;
+    scene.environmentIntensity = 0.32;
+    room.dispose(); pmrem.dispose();
+  }
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 600);
   const TAN = Math.tan(THREE.MathUtils.degToRad(20));
 
-  scene.add(new THREE.HemisphereLight(0xc8d4ff, 0x141a36, 0.55));
-  const starLight = new THREE.PointLight(0xffd59a, 2.2, 90, 1.4);
+  // The star is the key light. Its falloff is softer than inverse-square (decay 1.3) so the outer
+  // worlds stay lit; a cool rim from behind outlines silhouettes against the dark.
+  scene.add(new THREE.HemisphereLight(0x9fb2ff, 0x0b1020, 0.4));
+  const starLight = new THREE.PointLight(0xffd29a, 60, 0, 1.3);
   scene.add(starLight);
-  const fill = new THREE.DirectionalLight(0x9fb4ff, 0.35); fill.position.set(-10, 12, 14); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0x7f9fff, 1.4); rim.position.set(-16, 7, -20); scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xa8b8ff, 0.3); fill.position.set(-10, 12, 14); scene.add(fill);
 
   // Soft glow texture, reused for the star, nebula and world haloes
   function glowTex(inner, outer) {
@@ -260,7 +288,8 @@ button { font: inherit; color: inherit; }
     const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
     gr.addColorStop(0, inner); gr.addColorStop(0.35, outer); gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-    return new THREE.CanvasTexture(c);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return t;
   }
   const sprite = (tex, color, scale, opacity) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -268,30 +297,82 @@ button { font: inherit; color: inherit; }
   };
   const soft = glowTex('rgba(255,255,255,1)', 'rgba(255,255,255,0.25)');
 
-  // Background: stars and two faint nebula clouds
+  // Background: a nebula shell and a twinkling starfield, both shaders
+  const NOISE = `
+    float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float vnoise(vec3 x) {
+      vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+    }
+    float fbm(vec3 p) { float a = 0.5, v = 0.0; for (int i = 0; i < 4; i++) { v += a * vnoise(p); p *= 2.03; a *= 0.5; } return v; }
+`;
+  const bgTime = { value: 0 };
   (function () {
-    const n = 2200, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    const nebula = new THREE.Mesh(new THREE.SphereGeometry(320, 48, 24), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      vertexShader: `varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: NOISE + `
+        varying vec3 vDir;
+        void main() {
+          vec3 d = normalize(vDir);
+          float a = fbm(d * 2.2 + vec3(3.1, 0.0, 1.7));
+          float b = fbm(d * 3.4 + vec3(-2.0, 4.0, 0.5));
+          float band = exp(-pow(d.y * 2.4 + 0.25, 2.0));          // a soft galactic band
+          vec3 base = vec3(0.0016, 0.0024, 0.0085);                 // the deep navy void
+          vec3 indigo = vec3(0.030, 0.022, 0.095), teal = vec3(0.004, 0.030, 0.040);
+          vec3 c = base + indigo * smoothstep(0.5, 0.9, a) * (0.4 + band) + teal * smoothstep(0.58, 0.95, b);
+          gl_FragColor = vec4(c, 1.0);
+        }`
+    }));
+    nebula.renderOrder = -2; scene.add(nebula);
+
+    const n = 3200, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), phase = new Float32Array(n);
+    const TEMPS = [[0.62, 0.74, 1.0], [0.82, 0.88, 1.0], [1.0, 1.0, 1.0], [1.0, 0.92, 0.78], [1.0, 0.78, 0.56]];
     for (let i = 0; i < n; i++) {
-      const u = Math.random() * 2 - 1, t = Math.random() * Math.PI * 2, r = 150 + Math.random() * 120, s = Math.sqrt(1 - u * u);
+      const u = Math.random() * 2 - 1, t = Math.random() * Math.PI * 2, r = 170 + Math.random() * 120, s = Math.sqrt(1 - u * u);
       pos.set([r * s * Math.cos(t), r * u, r * s * Math.sin(t)], i * 3);
-      const k = 0.5 + Math.random() * 0.5, warm = Math.random() < 0.15;
-      col.set(warm ? [k, k * 0.85, k * 0.6] : [k * 0.85, k * 0.9, k], i * 3);
+      const c = TEMPS[Math.min(4, Math.floor(Math.pow(Math.random(), 0.8) * 5))], k = 0.55 + Math.random() * 0.45;
+      col.set([c[0] * k, c[1] * k, c[2] * k], i * 3);
+      size[i] = Math.random() < 0.04 ? 2.6 + Math.random() * 1.6 : 0.9 + Math.random() * 1.1;
+      phase[i] = Math.random() * 6.283;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 0.9, vertexColors: true, sizeAttenuation: true, depthWrite: false, fog: false })));
-    const neb1 = sprite(soft, 0x3b3f9e, 220, 0.18); neb1.position.set(-90, 30, -170); neb1.material.fog = false; scene.add(neb1);
-    const neb2 = sprite(soft, 0x1f6f78, 180, 0.14); neb2.position.set(110, -40, -150); neb2.material.fog = false; scene.add(neb2);
+    g.setAttribute('size', new THREE.BufferAttribute(size, 1));
+    g.setAttribute('phase', new THREE.BufferAttribute(phase, 1));
+    const stars = new THREE.Points(g, new THREE.ShaderMaterial({
+      uniforms: { uTime: bgTime, uScale: { value: renderer.getPixelRatio() } },
+      transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute float size; attribute float phase; attribute vec3 color;
+        uniform float uTime; uniform float uScale; varying vec3 vColor; varying float vTw;
+        void main() {
+          vColor = color;
+          vTw = 0.72 + 0.28 * sin(uTime * (0.6 + fract(phase) * 1.4) + phase);
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = size * uScale * (260.0 / -mv.z);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        varying vec3 vColor; varying float vTw;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          float a = smoothstep(0.5, 0.0, d); a *= a;
+          gl_FragColor = vec4(vColor * vTw * 1.15, a);
+        }`
+    }));
+    stars.renderOrder = -1; scene.add(stars);
   })();
 
-  const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.55, metalness: 0.3, flatShading: true }, o));
+  const std = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ roughness: 0.38, metalness: 0.55, clearcoat: 0.6, clearcoatRoughness: 0.28, flatShading: true }, o));
   const mats = {
     hull: std({ color: 0x9aa6c4 }), dark: std({ color: 0x55618a }), deck: std({ color: 0x737f9f }),
     amber: std({ color: 0xf2c14e, metalness: 0.15 }),
     coral: std({ color: 0xff8a70, metalness: 0.15 }),
-    line: new THREE.MeshStandardMaterial({ color: 0x3a2f14, emissive: 0xffd36e, emissiveIntensity: 0.55 }),
-    window: new THREE.MeshStandardMaterial({ color: 0x0f2b30, emissive: 0x63d2c6, emissiveIntensity: 1.4 }),
+    line: new THREE.MeshStandardMaterial({ color: 0x3a2f14, emissive: 0xffd36e, emissiveIntensity: 0.9 }),
+    window: new THREE.MeshStandardMaterial({ color: 0x0f2b30, emissive: 0x63d2c6, emissiveIntensity: 2.4 }),
     thrust: new THREE.MeshBasicMaterial({ color: 0x8ff0e6 }),
     teal: new THREE.MeshBasicMaterial({ color: 0x63d2c6 }),
     violet: new THREE.MeshBasicMaterial({ color: 0xb6a6ff }),
@@ -307,10 +388,31 @@ button { font: inherit; color: inherit; }
 
   // The star
   const sun = new THREE.Group(); scene.add(sun);
-  const sunCore = mesh(new THREE.IcosahedronGeometry(1.5, 3), new THREE.MeshBasicMaterial({ color: 0xffd08a }));
+  const sunTime = { value: 0 };
+  const sunCore = mesh(new THREE.SphereGeometry(1.5, 64, 32), new THREE.ShaderMaterial({
+    uniforms: { uTime: sunTime },
+    vertexShader: `
+      varying vec3 vN; varying vec3 vP; varying vec3 vV;
+      void main() {
+        vN = normalize(normalMatrix * normal); vP = position;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: NOISE + `
+      uniform float uTime; varying vec3 vN; varying vec3 vP; varying vec3 vV;
+      void main() {
+        float n = fbm(vP * 1.7 + vec3(0.0, uTime * 0.12, uTime * 0.05));
+        float cells = fbm(vP * 4.5 - vec3(uTime * 0.08));
+        float limb = pow(max(dot(normalize(vN), normalize(vV)), 0.0), 0.55);
+        vec3 deep = vec3(1.0, 0.38, 0.10), mid = vec3(1.0, 0.70, 0.32), hot = vec3(1.0, 0.93, 0.74);
+        vec3 c = mix(deep, mid, smoothstep(0.25, 0.6, n));
+        c = mix(c, hot, smoothstep(0.55, 0.85, n + cells * 0.25));
+        gl_FragColor = vec4(c * (0.55 + 0.5 * limb) * 1.7, 1.0);  // >1: bright enough to bloom
+      }`
+  }));
   sun.add(sunCore);
-  sun.add(sprite(soft, 0xffb85c, 9, 0.55));
-  sun.add(sprite(soft, 0xff9a3c, 18, 0.18));
+  sun.add(sprite(soft, 0xffb85c, 6.5, 0.28));
+  sun.add(sprite(soft, 0xff8a3c, 13, 0.07));
   sun.userData.id = 'about';
 
   // Worlds: each project is an object on its own orbit
@@ -466,13 +568,18 @@ button { font: inherit; color: inherit; }
     return null;
   }
 
-  // Bloom, if the postprocessing scripts loaded
+  // Post-processing: scene -> bloom (bright parts only) -> vignette -> tone mapping and sRGB
   let composer = null, bloom = null;
-  if (THREE.EffectComposer && THREE.UnrealBloomPass) {
-    composer = new THREE.EffectComposer(renderer);
+  if (THREE.EffectComposer && THREE.UnrealBloomPass && THREE.OutputPass) {
+    const small = Math.min(window.innerWidth, window.innerHeight) < 720;
+    composer = new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: small ? 2 : 4 }));
     composer.addPass(new THREE.RenderPass(scene, camera));
-    bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, 0.62);
+    bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.3, 0.95);
     composer.addPass(bloom);
+    const vignette = new THREE.ShaderPass(THREE.VignetteShader);
+    vignette.uniforms.offset.value = 1.1; vignette.uniforms.darkness.value = 1.0;  // >1 would push edges negative, which ACES turns grey
+    composer.addPass(vignette);
+    composer.addPass(new THREE.OutputPass());
   }
 
   // Framing
@@ -545,9 +652,10 @@ button { font: inherit; color: inherit; }
   canvas.addEventListener('pointerleave', () => { if (!down) { hovered = ''; if (!selected) hint.innerHTML = DEFAULT_HINT; } });
 
   // Loop
-  const clock = new THREE.Clock(); let time = 0;
+  const timer = new THREE.Timer(); timer.connect(document); let time = 0;
   function frame() {
-    const dt = Math.min(clock.getDelta(), 0.05); time += dt;
+    timer.update();
+    const dt = Math.min(timer.getDelta(), 0.05); time += dt;
     const pace = reduce ? 0 : (selected ? 0.25 : 1);
 
     // Orbits
@@ -564,6 +672,7 @@ button { font: inherit; color: inherit; }
       worlds.reposcout.spinner.rotation.y += dt * 0.6;
       worlds.learnio.scan.position.y = Math.sin(time * 1.8) * 1.05;
       sunCore.rotation.y += dt * 0.1;
+      sunTime.value += dt; bgTime.value += dt;
     }
 
     // Ship
