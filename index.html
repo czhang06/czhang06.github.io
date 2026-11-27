@@ -79,6 +79,7 @@ button { font: inherit; color: inherit; }
   display: flex; align-items: center; gap: 8px; white-space: nowrap;
   font-family: var(--ui); font-weight: 600; font-size: 0.95rem;
   background: transparent; border: 0; border-radius: 9px; padding: 8px 14px; cursor: pointer;
+  min-height: 44px; transition: background-color 0.15s ease, transform 0.12s ease;
 }
 .dock button:hover { background: rgba(255,255,255,0.06); }
 .dock button[aria-pressed="true"] { background: rgba(255,255,255,0.12); }
@@ -117,7 +118,24 @@ button { font: inherit; color: inherit; }
   .panel { top: auto; right: 12px; left: 12px; width: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 112px); transform: none; max-height: 46%; padding: 20px 18px 18px; }
   .panel.closed { transform: translateY(24px); }
 }
-@media (prefers-reduced-motion: reduce) { .panel { transition: none; } }
+/* Pulse to confirm: the dot answers the press at once, before the flight starts */
+.dock button:active { transform: scale(0.96); }
+.dock button.pulse .dot { animation: pulse 0.45s ease-out; }
+@keyframes pulse { 0% { transform: scale(1); } 35% { transform: scale(2.1); } 100% { transform: scale(1); } }
+/* Crossfade with blur when the content changes; reveal the lines in order behind a mask */
+.panel.swap > * { animation: swapIn 0.32s cubic-bezier(.2,.7,.2,1) both; }
+.panel.swap > :nth-child(3) { animation-delay: 0.04s; }
+.panel.swap > :nth-child(4) { animation: maskIn 0.45s cubic-bezier(.2,.7,.2,1) 0.08s both; }
+.panel.swap > :nth-child(5) { animation-delay: 0.14s; }
+@keyframes swapIn { from { opacity: 0; filter: blur(6px); transform: translateY(4px); } to { opacity: 1; filter: none; transform: none; } }
+@keyframes maskIn { from { clip-path: inset(0 0 100% 0); opacity: 0.4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+/* Von Restorff: the first link is the one action that stands out */
+.panel .go a:first-child { background: var(--teal); color: var(--void); text-decoration: none; padding: 7px 14px; border-radius: 999px; min-height: 36px; display: inline-flex; align-items: center; }
+.panel .go a:first-child:hover { background: #8ae3d9; color: var(--void); }
+@media (prefers-reduced-motion: reduce) {
+  .panel { transition: none; }
+  .panel.swap > *, .dock button.pulse .dot { animation: none; }
+}
 </style>
 </head>
 <body>
@@ -237,14 +255,19 @@ try {
       '<p>' + p.text + '</p><div class="go">' +
       p.links.map(l => '<a href="' + l[1] + '">' + l[0] + '</a>').join('') +
       (p.rebuild ? '<button type="button" class="act" id="rebuild">Build a new ship</button>' : '') + '</div>';
-    panel.classList.remove('closed');
+    panel.classList.remove('closed', 'swap'); void panel.offsetWidth; panel.classList.add('swap');
     hint.hidden = true;
     panel.querySelector('.close').addEventListener('click', () => select(''));
     const rb = document.getElementById('rebuild');
     if (rb) rb.addEventListener('click', () => { shipSeed = 1 + Math.floor(Math.random() * 99999); rebuildShip(); renderPanel(); });
   }
   let onSelect = () => {};
-  function select(id) { if (id !== selected) { selected = id; onSelect(); } renderPanel(); }
+  function select(id) {
+    if (id !== selected) { selected = id; onSelect(); }
+    const b = dockBtns.find(x => x.dataset.id === id);   // pulse to confirm
+    if (b) { b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); }
+    renderPanel();
+  }
   dockBtns.forEach(b => b.addEventListener('click', () => select(selected === b.dataset.id ? '' : b.dataset.id)));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && selected) select(''); });
   renderPanel();
@@ -268,7 +291,7 @@ try {
   {
     const pmrem = new THREE.PMREMGenerator(renderer), room = new THREE.RoomEnvironment();
     scene.environment = pmrem.fromScene(room, 0.04).texture;
-    scene.environmentIntensity = 0.32;
+    scene.environmentIntensity = 0.2;
     room.dispose(); pmrem.dispose();
   }
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 600);
@@ -366,7 +389,7 @@ try {
     stars.renderOrder = -1; scene.add(stars);
   })();
 
-  const std = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ roughness: 0.38, metalness: 0.55, clearcoat: 0.6, clearcoatRoughness: 0.28, flatShading: true }, o));
+  const std = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ roughness: 0.38, metalness: 0.55, clearcoat: 0.3, clearcoatRoughness: 0.35, flatShading: true }, o));
   const mats = {
     hull: std({ color: 0x9aa6c4 }), dark: std({ color: 0x55618a }), deck: std({ color: 0x737f9f }),
     amber: std({ color: 0xf2c14e, metalness: 0.15 }),
@@ -574,7 +597,7 @@ try {
     const small = Math.min(window.innerWidth, window.innerHeight) < 720;
     composer = new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: small ? 2 : 4 }));
     composer.addPass(new THREE.RenderPass(scene, camera));
-    bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.3, 0.95);
+    bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.3, 1.15);
     composer.addPass(bloom);
     const vignette = new THREE.ShaderPass(THREE.VignetteShader);
     vignette.uniforms.offset.value = 1.1; vignette.uniforms.darkness.value = 1.0;  // >1 would push edges negative, which ACES turns grey
@@ -664,9 +687,9 @@ try {
       w.a += w.speed * dt * pace;
       o.body.position.set(Math.cos(w.a) * w.r, Math.sin(time * 0.8 + w.r) * (reduce ? 0 : 0.15), Math.sin(w.a) * w.r);
       o.holder.rotation.y = (reduce ? 0 : time * 0.25) + o.extra;
-      const lit = selected === w.id || hovered === w.id;
-      o.ring.material.opacity += ((lit ? 0.55 : 0.16) - o.ring.material.opacity) * 0.1;
-      o.halo.material.opacity += ((lit ? 0.32 : 0.14) - o.halo.material.opacity) * 0.1;
+      const lit = selected === w.id || hovered === w.id, dim = !!selected && !lit;   // stage the focus
+      o.ring.material.opacity += ((lit ? 0.55 : dim ? 0.04 : 0.16) - o.ring.material.opacity) * 0.1;
+      o.halo.material.opacity += ((lit ? 0.32 : dim ? 0.03 : 0.14) - o.halo.material.opacity) * 0.1;
     }
     if (!reduce) {
       worlds.reposcout.spinner.rotation.y += dt * 0.6;
@@ -729,7 +752,7 @@ try {
     const wantFov = selected ? 26 : 40;
     if (fly) {
       // Eased flight: slow start, quick middle, gentle landing, with a slight lens zoom
-      fly.t = Math.min(1, fly.t + dt / (selected ? 2.8 : 1.8));
+      fly.t = Math.min(1, fly.t + dt / (selected ? 2.2 : 1.5));
       const e = fly.t < 0.5 ? 4 * fly.t * fly.t * fly.t : 1 - Math.pow(-2 * fly.t + 2, 3) / 2;
       camPos.copy(fly.p).lerp(wantPos, e);
       camLook.copy(fly.l).lerp(wantLook, e);
