@@ -52,8 +52,15 @@ button { font: inherit; color: inherit; }
   position: absolute;
   top: calc(env(safe-area-inset-top, 0px) + 28px);
   left: max(28px, calc(env(safe-area-inset-left, 0px) + 16px));
-  max-width: 400px; display: grid; gap: 12px; pointer-events: none;
+  max-width: 400px; display: grid; gap: 12px; pointer-events: none; isolation: isolate;
 }
+/* A soft scrim: in a close-up a neighbouring world can drift behind the intro, so dim the space there. */
+.id::before {
+  content: ""; position: absolute; inset: -90px -110px -80px -100px; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(6,10,25,0.92), rgba(6,10,25,0.7) 60%, rgba(6,10,25,0));
+  opacity: 0; transition: opacity 0.6s ease;
+}
+body.focus .id::before { opacity: 1; }
 /* A soft shadow keeps the name readable when a bright star passes behind it in a close-up. */
 .id h1, .id p, .id .links { text-shadow: 0 1px 2px rgba(6,10,25,0.9), 0 0 18px rgba(6,10,25,0.85); }
 .id h1 { margin: 0; font-family: var(--name); font-weight: 400; font-size: clamp(1.35rem, 3.1vw, 2.2rem); line-height: 1.15; letter-spacing: 0.02em; }
@@ -115,7 +122,7 @@ button { font: inherit; color: inherit; }
   .hint { display: none; }
   .dock { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); flex-wrap: wrap; justify-content: center; width: calc(100% - 24px); max-width: none; }
   .dock button { padding: 7px 10px; font-size: 0.88rem; }
-  .panel { top: auto; right: 12px; left: 12px; width: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 112px); transform: none; max-height: 46%; padding: 20px 18px 18px; }
+  .panel { top: auto; right: 12px; left: 12px; width: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 132px); transform: none; max-height: 46%; padding: 20px 18px 18px; }
   .panel.closed { transform: translateY(24px); }
 }
 /* Pulse to confirm: the dot answers the press at once, before the flight starts */
@@ -244,6 +251,7 @@ try {
 
   function renderPanel() {
     dockBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === selected)));
+    document.body.classList.toggle('focus', !!selected);   // darkens the scrim behind the intro in close-ups
     if (!selected) { panel.classList.add('closed'); hint.hidden = false; hint.innerHTML = DEFAULT_HINT; return; }
     const p = PLACES[selected];
     const stat = p.rebuild
@@ -267,9 +275,14 @@ try {
     const b = dockBtns.find(x => x.dataset.id === id);   // pulse to confirm
     if (b) { b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); }
     renderPanel();
+    // Deep links: the address names the open project (czhang06.github.io/#propscout), so it can be shared
+    const want = id ? '#' + id : location.pathname + location.search;
+    if ((location.hash || '') !== (id ? '#' + id : '')) history.replaceState(null, '', want);
   }
   dockBtns.forEach(b => b.addEventListener('click', () => select(selected === b.dataset.id ? '' : b.dataset.id)));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && selected) select(''); });
+  window.addEventListener('hashchange', () => { const h = location.hash.slice(1); select(PLACES[h] ? h : ''); });
+  { const h = location.hash.slice(1); if (PLACES[h]) selected = h; }   // open straight to a linked project
   renderPanel();
 
   if (!THREE) return fallback();
@@ -561,6 +574,7 @@ try {
     shipModel.scale.setScalar(reduce ? 1 : 0.6);
   };
   rebuildShip();
+  if (selected === 'ship') renderPanel();   // a link straight to the ship opened the panel before it was built ("0 parts")
 
   // Thruster trail
   const TRAIL = 140, tPos = new Float32Array(TRAIL * 3), tCol = new Float32Array(TRAIL * 3), tLife = new Float32Array(TRAIL);
@@ -578,7 +592,7 @@ try {
   // Ship movement: patrols near the star, flies to the chosen world
   const shipPos = new THREE.Vector3(3.6, 0.6, 0), shipVel = new THREE.Vector3(0, 0, 1), fwd = new THREE.Vector3(0, 0, 1);
   ship.position.copy(shipPos);
-  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), away = new THREE.Vector3();
   let patrol = 0;
   function worldPos(id, out) { return worlds[id].body.getWorldPosition(out); }
   function shipGoal(out) {
@@ -708,11 +722,22 @@ try {
       target = tmp.set(Math.cos(patrol) * 3.8, 0.8 + Math.sin(patrol * 2) * 0.3, Math.sin(patrol) * 3.8);
     }
     {
-      const toGoal = tmp2.copy(target).sub(shipPos), dist = toGoal.length();
+      // Fly around the star, not through it: when the straight line to the goal crosses the star
+      // (a world on the far side), aim for a point beside it. Crossing the sun's face blew the ship out to white.
+      const gx = target.x - shipPos.x, gz = target.z - shipPos.z, L2 = gx * gx + gz * gz, SAFE = 3.4;
+      const u = L2 > 0 ? Math.max(0, Math.min(1, -(shipPos.x * gx + shipPos.z * gz) / L2)) : 0;
+      let cx = shipPos.x + gx * u, cz = shipPos.z + gz * u;
+      const aimAt = away.copy(target);
+      if (u > 0 && u < 1 && Math.hypot(cx, cz) < SAFE) {
+        if (Math.hypot(cx, cz) < 1e-3) { cx = -gz; cz = gx; }   // dead centre: pick a side
+        const n = Math.hypot(cx, cz);
+        aimAt.set(cx / n * (SAFE + 2), target.y, cz / n * (SAFE + 2));
+      }
+      const dist = shipPos.distanceTo(target), toGoal = tmp2.copy(aimAt).sub(shipPos);
       // Travel fast when away from where it should be, then settle into a slow cruise
       const far = goal || dist > 1.2;
       const speed = far ? Math.min(16, dist * 2.2) : (selected === 'ship' ? dist * 2 : 1.6);
-      const desired = dist > 0.001 ? toGoal.normalize().multiplyScalar(speed) : toGoal.set(0, 0, 0);
+      const desired = toGoal.length() > 0.001 ? toGoal.normalize().multiplyScalar(speed) : toGoal.set(0, 0, 0);
       shipVel.lerp(desired, Math.min(1, dt * (far ? 2.6 : 3)));
       shipPos.addScaledVector(shipVel, dt);
     }
