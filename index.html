@@ -9,7 +9,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://czhang06.github.io/">
 <meta property="og:title" content="Charles Zhang">
-<meta property="og:description" content="Software engineering student at UBC: open-source fixes to Apache Airflow, and projects in code search, sports forecasting and fast APIs. A small star system of the things I have built.">
+<meta property="og:description" content="Software engineering student at UBC: open-source fixes to Apache DataFusion and Airflow, and projects in code search, sports forecasting and fast APIs. A small star system of the things I have built.">
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#060A19">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23060A19'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='%23FFC86B'/%3E%3Ccircle cx='26' cy='9' r='2' fill='%2363D2C6'/%3E%3C/svg%3E">
@@ -112,6 +112,15 @@ body.focus .id::before { opacity: 1; }
 .panel .act { background: var(--teal); color: var(--void); border: 0; border-radius: 8px; padding: 7px 13px; cursor: pointer; font-family: var(--ui); font-weight: 600; }
 .panel .seed { color: var(--muted); font-family: var(--ui); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 .panel .close { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.panel .prs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.panel .prs a { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 10px; color: var(--ink); text-decoration: none; }
+.panel .prs a:hover { border-color: var(--teal); background: rgba(99,210,198,0.06); }
+.panel .pr-head { display: flex; align-items: center; gap: 8px; font-family: var(--ui); font-weight: 600; font-size: 0.92rem; }
+.panel .pr-head .num { color: var(--muted); font-weight: 500; }
+.panel .st { margin-left: auto; font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--amber); color: var(--amber); }
+.panel .st.merged { border-color: var(--violet); color: var(--violet); }
+.panel .pr-what { color: var(--muted); font-size: 0.86rem; line-height: 1.4; }
+.panel .pr-what code { font-size: 0.82rem; color: var(--ink); }
 .panel .close:hover { background: rgba(255,255,255,0.08); color: var(--ink); }
 
 .nogl { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; color: var(--muted); text-align: center; }
@@ -163,7 +172,7 @@ body.focus .id::before { opacity: 1; }
   <p class="hint" id="hint">Click a world, the star, or the ship</p>
 
   <nav class="dock" aria-label="Destinations">
-    <button type="button" data-id="airflow" aria-pressed="false"><span class="dot" style="background:#63D2C6"></span>Airflow</button>
+    <button type="button" data-id="airflow" aria-pressed="false"><span class="dot" style="background:#63D2C6"></span>Open source</button>
     <button type="button" data-id="reposcout" aria-pressed="false"><span class="dot" style="background:#A08BFF"></span>RepoScout</button>
     <button type="button" data-id="learnio" aria-pressed="false"><span class="dot" style="background:#F2C14E"></span>LearnIO</button>
     <button type="button" data-id="propscout" aria-pressed="false"><span class="dot" style="background:#FF8A70"></span>PropScout</button>
@@ -201,10 +210,11 @@ try {
 (function () {
   const PLACES = {
     airflow: {
-      name: 'Apache Airflow', kind: 'Open source · Python, FastAPI, SQLAlchemy',
-      stat: 'N→1', statWhat: 'database queries per request on the endpoints I fixed',
-      text: 'Airflow schedules data pipelines for thousands of companies. I wrote a pytest plugin that counts hidden database loads across its 3,200+ API tests, then fixed the N+1 queries it found. Each fix ships with a test that fails if the extra queries ever come back.',
-      links: [['My pull requests', 'https://github.com/apache/airflow/pulls?q=author:czhang06']]
+      name: 'Open source', kind: 'Apache DataFusion (Rust) · Apache Airflow (Python)',
+      stat: '', statWhat: '',
+      text: 'I fix bugs in software other people depend on. In DataFusion, a Rust SQL engine, I fixed ORDER BY sorting by the wrong column. In Airflow I wrote a pytest plugin that finds hidden database loads across 3,200+ API tests, then fixed the N+1 queries it found.',
+      links: [['All my pull requests', 'https://github.com/pulls?q=is%3Apr+author%3Aczhang06+-user%3Aczhang06']],
+      prs: true
     },
     reposcout: {
       name: 'RepoScout', kind: 'Personal project · LangGraph, Claude API',
@@ -233,10 +243,26 @@ try {
     about: {
       name: 'About me', kind: 'Vancouver, BC',
       stat: '2028', statWhat: 'graduating from UBC in Computer Science and Statistics',
-      text: 'I was a Software Development Engineer Intern at Optum, where I automated testing through a big database migration. Now I contribute to Apache Airflow and build things like the ones on this page. I’m looking for a Summer 2027 internship.',
+      text: 'I was a Software Development Engineer Intern at Optum, where I automated testing through a big database migration. Now I contribute to Apache DataFusion and Airflow and build things like the ones on this page. I’m looking for a Summer 2027 internship.',
       links: [['Email me', 'mailto:charles.zhang123467@gmail.com'], ['GitHub', 'https://github.com/czhang06'], ['LinkedIn', 'https://www.linkedin.com/in/charles-zhang-cz0615']]
     }
   };
+
+  // Open-source PRs. The list is rebuilt daily by github.com/czhang06/czhang06 (scripts/build_cards.py);
+  // this copy is the fallback if that fetch fails.
+  let PRS = [
+    { repo: 'apache/datafusion', project: 'Apache DataFusion', number: 27802, status: 'open', url: 'https://github.com/apache/datafusion/pull/27802', title: '`ORDER BY` on a SELECT alias sorted by the wrong column when the alias reused an input column name' },
+    { repo: 'apache/airflow', project: 'Apache Airflow', number: 76970, status: 'open', url: 'https://github.com/apache/airflow/pull/76970', title: 'N+1 queries for pending human-in-the-loop actions in the UI Dags endpoint → one eager-loaded query' },
+    { repo: 'apache/airflow', project: 'Apache Airflow', number: 76572, status: 'open', url: 'https://github.com/apache/airflow/pull/76572', title: 'N+1 note loads when reloading task instances for API responses → one eager-loaded query' }
+  ];
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // The summaries use a little markdown: drop links (the whole row is already a link) and turn `code` into <code>.
+  const mdLite = s => esc(String(s).replace(/\s*\(follow-up:[^)]*\)\)?/, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1'))
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+  fetch('https://raw.githubusercontent.com/czhang06/czhang06/main/assets/oss.json', { cache: 'no-cache' })
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(list => { if (Array.isArray(list) && list.length) { PRS = list; if (selected === 'airflow') renderPanel(); } })
+    .catch(() => {});
 
   const app = document.getElementById('app');
   const canvas = document.getElementById('space');
@@ -254,13 +280,22 @@ try {
     document.body.classList.toggle('focus', !!selected);   // darkens the scrim behind the intro in close-ups
     if (!selected) { panel.classList.add('closed'); hint.hidden = false; hint.innerHTML = DEFAULT_HINT; return; }
     const p = PLACES[selected];
-    const stat = p.rebuild
-      ? '<div class="stat"><b>' + shipSeed + '</b><span>seed · ' + shipParts + ' parts</span></div>'
-      : '<div class="stat"><b>' + p.stat + '</b><span>' + p.statWhat + '</span></div>';
+    let stat;
+    if (p.rebuild) stat = '<div class="stat"><b>' + shipSeed + '</b><span>seed · ' + shipParts + ' parts</span></div>';
+    else if (p.prs) {
+      const merged = PRS.filter(r => r.status === 'merged').length;
+      const projects = new Set(PRS.map(r => r.repo)).size;
+      stat = '<div class="stat"><b>' + PRS.length + '</b><span>pull requests to ' + projects + ' Apache projects' +
+        (merged ? ' · ' + merged + ' merged' : ' · in review') + '</span></div>';
+    } else stat = '<div class="stat"><b>' + p.stat + '</b><span>' + p.statWhat + '</span></div>';
+    const prList = p.prs ? '<ul class="prs">' + PRS.map(r =>
+      '<li><a href="' + r.url + '"><span class="pr-head">' + esc(r.project) + ' <span class="num">#' + r.number + '</span>' +
+      '<span class="st ' + r.status + '">' + (r.status === 'merged' ? 'merged' : 'in review') + '</span></span>' +
+      '<span class="pr-what">' + mdLite(r.title) + '</span></a></li>').join('') + '</ul>' : '';
     panel.innerHTML =
       '<button type="button" class="close" aria-label="Back to the system">×</button>' +
       '<div><h2>' + p.name + '</h2><p class="kind">' + p.kind + '</p></div>' + stat +
-      '<p>' + p.text + '</p><div class="go">' +
+      '<p>' + p.text + '</p>' + prList + '<div class="go">' +
       p.links.map(l => '<a href="' + l[1] + '">' + l[0] + '</a>').join('') +
       (p.rebuild ? '<button type="button" class="act" id="rebuild">Build a new ship</button>' : '') + '</div>';
     panel.classList.remove('closed', 'swap'); void panel.offsetWidth; panel.classList.add('swap');
