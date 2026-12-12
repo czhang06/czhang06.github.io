@@ -100,7 +100,7 @@ body.focus .id::before { opacity: 1; }
   transition: opacity 0.35s ease, transform 0.35s ease;
 }
 .panel.closed { opacity: 0; transform: translate(24px, -50%); pointer-events: none; }
-.panel h2 { margin: 0; font-family: var(--ui); font-weight: 600; font-size: 1.5rem; line-height: 1.2; }
+.panel h2 { margin: 0; padding-right: 40px; font-family: var(--ui); font-weight: 600; font-size: 1.5rem; line-height: 1.2; }  /* clear of the close button */
 .panel .kind { margin: 0; color: var(--muted); font-size: 0.9rem; }
 .panel .stat { display: flex; align-items: baseline; gap: 12px; padding-block: 12px; border-block: 1px solid var(--edge); }
 .panel .stat b { font-family: var(--ui); font-weight: 600; font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -109,7 +109,10 @@ body.focus .id::before { opacity: 1; }
 .panel .go { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-family: var(--ui); font-weight: 600; }
 .panel .act { background: var(--teal); color: var(--void); border: 0; border-radius: 8px; padding: 7px 13px; cursor: pointer; font-family: var(--ui); font-weight: 600; }
 .panel .seed { color: var(--muted); font-family: var(--ui); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
-.panel .close { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+/* Close: a drawn X centred in its button, and the button centred on the title's first line
+   (padding 24px + half of the 1.8rem line = 38px down; 38 - 18 = 20px). */
+.panel .close { position: absolute; top: 20px; right: 16px; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border-radius: 8px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.panel .close svg { display: block; }
 .panel .prs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .panel .prs a { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 10px; color: var(--ink); text-decoration: none; }
 .panel .prs a:hover { border-color: var(--teal); background: rgba(99,210,198,0.06); }
@@ -130,6 +133,7 @@ body.focus .id::before { opacity: 1; }
   .dock { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); flex-wrap: wrap; justify-content: center; width: calc(100% - 24px); max-width: none; }
   .dock button { padding: 7px 10px; font-size: 0.88rem; }
   .panel { top: auto; right: 12px; left: 12px; width: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 132px); transform: none; max-height: 46%; padding: 20px 18px 18px; }
+  .panel .close { top: 16px; right: 10px; }  /* padding 20px here: 20 + 18 - 18 */
   .panel.closed { transform: translateY(24px); }
 }
 /* Pulse to confirm: the dot answers the press at once, before the flight starts */
@@ -291,7 +295,7 @@ try {
       '<span class="st ' + r.status + '">' + (r.status === 'merged' ? 'merged' : 'in review') + '</span></span>' +
       '<span class="pr-what">' + mdLite(r.title) + '</span></a></li>').join('') + '</ul>' : '';
     panel.innerHTML =
-      '<button type="button" class="close" aria-label="Back to the system">×</button>' +
+      '<button type="button" class="close" aria-label="Back to the system"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>' +
       '<div><h2>' + p.name + '</h2><p class="kind">' + p.kind + '</p></div>' + stat +
       '<p>' + p.text + '</p>' + prList + '<div class="go">' +
       p.links.map(l => '<a href="' + l[1] + '">' + l[0] + '</a>').join('') +
