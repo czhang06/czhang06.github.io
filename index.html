@@ -26,7 +26,7 @@
   --void: #060A19;
   --ink: #E8ECF7;
   --muted: #8E97B7;
-  --glass: rgba(14, 21, 46, 0.72);
+  --glass: rgba(14, 21, 46, 0.9);   /* nearly opaque: a backdrop blur over a scene that moves every frame costs a full re-blur per frame */
   --edge: rgba(120, 150, 220, 0.22);
   --star: #FFC86B;
   --teal: #63D2C6;
@@ -79,7 +79,6 @@ body.focus .id::before { opacity: 1; }
   bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
   display: flex; gap: 6px; padding: 6px;
   background: var(--glass); border: 1px solid var(--edge); border-radius: 14px;
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   max-width: calc(100% - 32px); overflow-x: auto; scrollbar-width: none;
 }
 .dock button {
@@ -97,7 +96,6 @@ body.focus .id::before { opacity: 1; }
   width: min(380px, calc(100% - 32px)); max-height: 72%; overflow: auto;
   transform: translateY(-50%);
   background: var(--glass); border: 1px solid var(--edge); border-radius: 16px;
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   padding: 24px 24px 22px; display: grid; gap: 14px;
   transition: opacity 0.35s ease, transform 0.35s ease;
 }
@@ -322,14 +320,19 @@ try {
 
   if (!THREE) return fallback();
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { return fallback(); }
+  const post = !!(THREE.EffectComposer && THREE.UnrealBloomPass && THREE.OutputPass);
+  // With post-processing, the composer's own target is what gets antialiased; antialias here would be unused work.
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: !post, powerPreference: 'high-performance' }); } catch (e) { return fallback(); }
   function fallback() {
     const d = document.createElement('div'); d.className = 'nogl';
     d.textContent = 'This page draws a 3D scene with WebGL, which is turned off in this browser. The buttons at the bottom still open each project.';
     app.insertBefore(d, canvas.nextSibling); canvas.hidden = true; hint.hidden = true;
   }
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  // Render resolution: at most 1.25x the CSS pixels (1.75x on a 4K screen was ~2x the work for little visible gain).
+  // If frames are slow anyway, quality() below steps it down.
+  const MAX_RATIO = Math.min(window.devicePixelRatio || 1, 1.25);
+  renderer.setPixelRatio(MAX_RATIO);
   renderer.setClearColor(0x060a19, 1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -642,9 +645,9 @@ try {
 
   // Post-processing: scene -> bloom (bright parts only) -> vignette -> tone mapping and sRGB
   let composer = null, bloom = null;
-  if (THREE.EffectComposer && THREE.UnrealBloomPass && THREE.OutputPass) {
+  if (post) {
     const small = Math.min(window.innerWidth, window.innerHeight) < 720;
-    composer = new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: small ? 2 : 4 }));
+    composer = new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: small ? 0 : 2 }));
     composer.addPass(new THREE.RenderPass(scene, camera));
     bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.3, 1.15);
     composer.addPass(bloom);
@@ -660,7 +663,12 @@ try {
     W = app.clientWidth; H = app.clientHeight;
     if (!W || !H) return;
     renderer.setSize(W, H, false);
-    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(W, H); }
+    if (composer) {
+      composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(W, H);
+      // Bloom is a soft glow: half resolution looks the same and costs a quarter as much.
+      const r = renderer.getPixelRatio();
+      bloom.setSize(Math.max(1, Math.round(W * r / 2)), Math.max(1, Math.round(H * r / 2)));
+    }
     camera.aspect = W / H; camera.updateProjectionMatrix();
     portrait = W < 720;
     const s = portrait ? 1.7 : 1;
@@ -725,7 +733,28 @@ try {
 
   // Loop
   const timer = new THREE.Timer(); timer.connect(document); let time = 0;
-  function frame() {
+  // Draw at most ~60 times a second: on a 120 or 144 Hz screen the scene was drawn 2-2.4x as often for no visible gain.
+  const MIN_GAP = 1000 / 60 - 1.5;
+  let lastDraw = 0;
+  // Adaptive quality: if the average frame interval over the last second stays above ~22 ms (under ~45 fps),
+  // drop the render resolution a step; if it is fast again for a few seconds, step back up.
+  let ratio = MAX_RATIO, sampleStart = 0, frames = 0, fastSeconds = 0;
+  function quality(now) {
+    if (!sampleStart) { sampleStart = now; return; }
+    frames++;
+    if (now - sampleStart < 1000) return;
+    const avg = (now - sampleStart) / frames;
+    sampleStart = now; frames = 0;
+    let next = ratio;
+    if (avg > 22 && ratio > 0.6) { next = Math.max(0.6, ratio - 0.2); fastSeconds = 0; }
+    else if (avg < 18 && ratio < MAX_RATIO) { if (++fastSeconds >= 4) { next = Math.min(MAX_RATIO, ratio + 0.15); fastSeconds = 0; } }
+    else fastSeconds = 0;
+    if (next !== ratio) { ratio = next; renderer.setPixelRatio(ratio); resize(); }
+  }
+  function frame(now = performance.now()) {
+    if (now - lastDraw < MIN_GAP) { requestAnimationFrame(frame); return; }
+    lastDraw = now;
+    quality(now);
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.05); time += dt;
     const pace = reduce ? 0 : (selected ? 0.25 : 1);
