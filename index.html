@@ -15,7 +15,10 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23060A19'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='%23FFC86B'/%3E%3Ccircle cx='26' cy='9' r='2' fill='%2363D2C6'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Chakra+Petch:wght@500;600&family=Public+Sans:wght@400;600&display=swap">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Michroma&family=Chakra+Petch:wght@500;600&family=Public+Sans:wght@400;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Chakra+Petch:wght@500;600&family=Public+Sans:wght@400;600&display=swap"></noscript>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.min.js" crossorigin>
 <style>
 /* Layout: the whole screen is a small star system. Four worlds orbit a star, one per project,
    and my ship (Deep Space's generator) flies to whichever world you pick. The name sits top left,
@@ -46,7 +49,12 @@ button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; border-radius: 4px; }
 
 #app { position: fixed; inset: 0; }
-#space { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#space { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; opacity: 0; transition: opacity 1s ease; }
+body.ready #space { opacity: 1; }
+#labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; transition: opacity 0.35s ease; opacity: 0; }
+body.ready:not(.focus) #labels { opacity: 1; transition-delay: 0.5s; }
+#labels span { position: absolute; left: 0; top: 0; font-family: var(--ui); font-weight: 500; font-size: 0.85rem; line-height: 1; white-space: nowrap; color: #C3CBE4; text-shadow: 0 1px 3px rgba(6,10,25,0.95); will-change: transform; }
+::selection { background: rgba(99,210,198,0.32); }
 
 .id {
   position: absolute;
@@ -97,21 +105,23 @@ body.focus .id::before { opacity: 1; }
   transform: translateY(-50%);
   background: var(--glass); border: 1px solid var(--edge); border-radius: 16px;
   padding: 24px 24px 22px; display: grid; gap: 14px;
-  transition: opacity 0.35s ease, transform 0.35s ease;
+  transition: opacity 0.3s ease, transform 0.5s cubic-bezier(.16,1,.3,1);
+  scrollbar-width: thin; scrollbar-color: var(--edge) transparent;
 }
 .panel.closed { opacity: 0; transform: translate(24px, -50%); pointer-events: none; }
-.panel h2 { margin: 0; padding-right: 40px; font-family: var(--ui); font-weight: 600; font-size: 1.5rem; line-height: 1.2; }  /* clear of the close button */
-.panel .kind { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.panel .head { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; }
+.panel h2 { margin: 0; font-family: var(--ui); font-weight: 600; font-size: 1.5rem; line-height: 1.2; text-wrap: balance; }
+.panel .kind { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 0.9rem; }
 .panel .stat { display: flex; align-items: baseline; gap: 12px; padding-block: 12px; border-block: 1px solid var(--edge); }
 .panel .stat b { font-family: var(--ui); font-weight: 600; font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .panel .stat span { color: var(--muted); font-size: 0.88rem; line-height: 1.35; }
 .panel p { margin: 0; }
 .panel .go { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-family: var(--ui); font-weight: 600; }
-.panel .act { background: var(--teal); color: var(--void); border: 0; border-radius: 8px; padding: 7px 13px; cursor: pointer; font-family: var(--ui); font-weight: 600; }
+.panel .act { background: transparent; color: var(--ink); border: 1px solid var(--edge); border-radius: 999px; min-height: 36px; padding: 6px 14px; cursor: pointer; font-family: var(--ui); font-weight: 600; }
+.panel .act:hover { border-color: var(--teal); color: var(--teal); }
 .panel .seed { color: var(--muted); font-family: var(--ui); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
-/* Close: a drawn X centred in its button, and the button centred on the title's first line
-   (padding 24px + half of the 1.8rem line = 38px down; 38 - 18 = 20px). */
-.panel .close { position: absolute; top: 20px; right: 16px; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border-radius: 8px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+/* The button is 40px to tap, but its margins let the X itself sit on the panel's right edge and the title's line */
+.panel .close { width: 40px; height: 40px; margin: -6px -13px -6px 0; display: grid; place-items: center; padding: 0; border-radius: 10px; border: 0; background: transparent; color: var(--muted); cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; }
 .panel .close svg { display: block; }
 .panel .prs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .panel .prs a { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 10px; color: var(--ink); text-decoration: none; }
@@ -130,28 +140,27 @@ body.focus .id::before { opacity: 1; }
   .id { top: calc(env(safe-area-inset-top, 0px) + 18px); gap: 8px; }
   .id p { font-size: 0.9rem; }
   .hint { display: none; }
+  #labels span { font-size: 0.75rem; }
   .dock { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); flex-wrap: wrap; justify-content: center; width: calc(100% - 24px); max-width: none; }
   .dock button { padding: 7px 10px; font-size: 0.88rem; }
   .panel { top: auto; right: 12px; left: 12px; width: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 132px); transform: none; max-height: 46%; padding: 20px 18px 18px; }
-  .panel .close { top: 16px; right: 10px; }  /* padding 20px here: 20 + 18 - 18 */
   .panel.closed { transform: translateY(24px); }
 }
 /* Pulse to confirm: the dot answers the press at once, before the flight starts */
 .dock button:active { transform: scale(0.96); }
 .dock button.pulse .dot { animation: pulse 0.45s ease-out; }
 @keyframes pulse { 0% { transform: scale(1); } 35% { transform: scale(2.1); } 100% { transform: scale(1); } }
-/* Crossfade with blur when the content changes; reveal the lines in order behind a mask */
-.panel.swap > * { animation: swapIn 0.32s cubic-bezier(.2,.7,.2,1) both; }
-.panel.swap > :nth-child(3) { animation-delay: 0.04s; }
-.panel.swap > :nth-child(4) { animation: maskIn 0.45s cubic-bezier(.2,.7,.2,1) 0.08s both; }
-.panel.swap > :nth-child(5) { animation-delay: 0.14s; }
-@keyframes swapIn { from { opacity: 0; filter: blur(6px); transform: translateY(4px); } to { opacity: 1; filter: none; transform: none; } }
-@keyframes maskIn { from { clip-path: inset(0 0 100% 0); opacity: 0.4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+/* The panel's lines settle in order when the content changes */
+.panel.swap > * { animation: swapIn 0.45s cubic-bezier(.16,1,.3,1) both; }
+.panel.swap > :nth-child(2) { animation-delay: 0.04s; }
+.panel.swap > :nth-child(3) { animation-delay: 0.08s; }
+.panel.swap > :nth-child(n+4) { animation-delay: 0.12s; }
+@keyframes swapIn { from { opacity: 0; transform: translateY(8px); } }
 /* Von Restorff: the first link is the one action that stands out */
 .panel .go a:first-child { background: var(--teal); color: var(--void); text-decoration: none; padding: 7px 14px; border-radius: 999px; min-height: 36px; display: inline-flex; align-items: center; }
 .panel .go a:first-child:hover { background: #8ae3d9; color: var(--void); }
 @media (prefers-reduced-motion: reduce) {
-  .panel { transition: none; }
+  .panel, #space, #labels { transition: none; }
   .panel.swap > *, .dock button.pulse .dot { animation: none; }
 }
 </style>
@@ -160,6 +169,8 @@ body.focus .id::before { opacity: 1; }
 
 <main id="app">
   <canvas id="space" aria-label="A small star system. Four worlds orbit a star, one for each project, and a ship flies to the one you choose. Use the buttons at the bottom to visit each one."></canvas>
+
+  <div id="labels"></div>
 
   <header class="id">
     <h1>Charles Zhang</h1>
@@ -187,25 +198,15 @@ body.focus .id::before { opacity: 1; }
 
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
 } }
 </script>
 <script type="module">
-// three.js and the post-processing addons. On failure THREE stays null and the page
-// falls back to the dock and panels without the 3D scene.
+// On failure THREE stays null and the page falls back to the dock and panels without the 3D scene.
 let THREE = null;
 try {
-  const mods = await Promise.all([
-    import('three'),
-    import('three/addons/postprocessing/EffectComposer.js'),
-    import('three/addons/postprocessing/RenderPass.js'),
-    import('three/addons/postprocessing/UnrealBloomPass.js'),
-    import('three/addons/postprocessing/ShaderPass.js'),
-    import('three/addons/postprocessing/OutputPass.js'),
-    import('three/addons/shaders/VignetteShader.js'),
-    import('three/addons/environments/RoomEnvironment.js')
-  ]);
+  const mods = await Promise.all([import('three'), import('three/addons/utils/BufferGeometryUtils.js')]);
   THREE = Object.assign({}, ...mods);
 } catch (e) { THREE = null; }
 
@@ -214,7 +215,7 @@ try {
     airflow: {
       name: 'Open source', kind: 'Apache DataFusion (Rust) · Apache Airflow (Python)',
       stat: '', statWhat: '',
-      text: 'I fix bugs in software other people depend on. In DataFusion, a Rust SQL engine, I fixed ORDER BY sorting by the wrong column. In Airflow I wrote a pytest plugin that finds hidden database loads across 3,200+ API tests, then fixed the N+1 queries it found.',
+      text: 'I fix bugs in software other people depend on. In DataFusion, a Rust SQL engine, I fixed ORDER BY sorting by the wrong column. In Airflow I profiled 3,200+ API tests to find hidden database loads, then fixed the N+1 queries that turned up.',
       links: [['All my pull requests', 'https://github.com/pulls?q=is%3Apr+author%3Aczhang06+-user%3Aczhang06']],
       prs: true
     },
@@ -252,8 +253,9 @@ try {
 
   // Open-source PRs. The list is rebuilt daily by github.com/czhang06/czhang06 (scripts/build_cards.py);
   // this copy is the fallback if that fetch fails.
+  let rebuildShip = () => {}, buildMoons = () => {};
   let PRS = [
-    { repo: 'apache/datafusion', project: 'Apache DataFusion', number: 27802, status: 'open', url: 'https://github.com/apache/datafusion/pull/27802', title: '`ORDER BY` on a SELECT alias sorted by the wrong column when the alias reused an input column name' },
+    { repo: 'apache/datafusion', project: 'Apache DataFusion', number: 27802, status: 'merged', url: 'https://github.com/apache/datafusion/pull/27802', title: '`ORDER BY` on a SELECT alias sorted by the wrong column when the alias reused an input column name' },
     { repo: 'apache/airflow', project: 'Apache Airflow', number: 76970, status: 'open', url: 'https://github.com/apache/airflow/pull/76970', title: 'N+1 queries for pending human-in-the-loop actions in the UI Dags endpoint → one eager-loaded query' },
     { repo: 'apache/airflow', project: 'Apache Airflow', number: 76572, status: 'open', url: 'https://github.com/apache/airflow/pull/76572', title: 'N+1 note loads when reloading task instances for API responses → one eager-loaded query' }
   ];
@@ -263,7 +265,7 @@ try {
     .replace(/`([^`]+)`/g, '<code>$1</code>');
   fetch('https://raw.githubusercontent.com/czhang06/czhang06/main/assets/oss.json', { cache: 'no-cache' })
     .then(r => r.ok ? r.json() : Promise.reject(r.status))
-    .then(list => { if (Array.isArray(list) && list.length) { PRS = list; if (selected === 'airflow') renderPanel(); } })
+    .then(list => { if (Array.isArray(list) && list.length) { PRS = list; buildMoons(); if (selected === 'airflow') renderPanel(); } })
     .catch(() => {});
 
   const app = document.getElementById('app');
@@ -274,7 +276,6 @@ try {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let selected = '';
   let shipSeed = 1 + Math.floor(Math.random() * 99999), shipParts = 0;
-  let rebuildShip = () => {};
   const DEFAULT_HINT = 'Click a world, the star, or the ship';
 
   function renderPanel() {
@@ -288,15 +289,14 @@ try {
       const merged = PRS.filter(r => r.status === 'merged').length;
       const projects = new Set(PRS.map(r => r.repo)).size;
       stat = '<div class="stat"><b>' + PRS.length + '</b><span>pull requests to ' + projects + ' Apache projects' +
-        (merged ? ' · ' + merged + ' merged' : ' · in review') + '</span></div>';
+        (merged ? ', ' + merged + ' merged' : ', in review') + '. Each one is a moon.</span></div>';
     } else stat = '<div class="stat"><b>' + p.stat + '</b><span>' + p.statWhat + '</span></div>';
     const prList = p.prs ? '<ul class="prs">' + PRS.map(r =>
       '<li><a href="' + r.url + '"><span class="pr-head">' + esc(r.project) + ' <span class="num">#' + r.number + '</span>' +
       '<span class="st ' + r.status + '">' + (r.status === 'merged' ? 'merged' : 'in review') + '</span></span>' +
       '<span class="pr-what">' + mdLite(r.title) + '</span></a></li>').join('') + '</ul>' : '';
     panel.innerHTML =
-      '<button type="button" class="close" aria-label="Back to the system"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>' +
-      '<div><h2>' + p.name + '</h2><p class="kind">' + p.kind + '</p></div>' + stat +
+      '<div class="head"><h2>' + p.name + '</h2><button type="button" class="close" aria-label="Back to the system"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><p class="kind">' + p.kind + '</p></div>' + stat +
       '<p>' + p.text + '</p>' + prList + '<div class="go">' +
       p.links.map(l => '<a href="' + l[1] + '">' + l[0] + '</a>').join('') +
       (p.rebuild ? '<button type="button" class="act" id="rebuild">Build a new ship</button>' : '') + '</div>';
@@ -324,95 +324,65 @@ try {
 
   if (!THREE) return fallback();
   let renderer;
-  const post = !!(THREE.EffectComposer && THREE.UnrealBloomPass && THREE.OutputPass);
-  // With post-processing, the composer's own target is what gets antialiased; antialias here would be unused work.
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: !post, powerPreference: 'high-performance' }); } catch (e) { return fallback(); }
+  // One direct pass with the browser's own antialiasing. There is no post-processing: the glow is sprites and
+  // atmosphere shells, and everything noisy (nebula, planet surfaces) is painted once at load, not every frame.
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { return fallback(); }
   function fallback() {
     const d = document.createElement('div'); d.className = 'nogl';
     d.textContent = 'This page draws a 3D scene with WebGL, which is turned off in this browser. The buttons at the bottom still open each project.';
     app.insertBefore(d, canvas.nextSibling); canvas.hidden = true; hint.hidden = true;
   }
 
-  // Render resolution: at most 1.25x the CSS pixels (1.75x on a 4K screen was ~2x the work for little visible gain).
-  // If frames are slow anyway, quality() below steps it down.
-  const MAX_RATIO = Math.min(window.devicePixelRatio || 1, 1.25);
-  renderer.setPixelRatio(MAX_RATIO);
-  renderer.setClearColor(0x060a19, 1);
+  const MAX_RATIO = Math.min(window.devicePixelRatio || 1, 1.5), MIN_RATIO = Math.min(1, MAX_RATIO);
+  let ratio = MAX_RATIO;
+  renderer.setPixelRatio(ratio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.1;
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x060a19, 0.0045);
-  // A soft studio environment gives the metal something to reflect
-  {
-    const pmrem = new THREE.PMREMGenerator(renderer), room = new THREE.RoomEnvironment();
-    scene.environment = pmrem.fromScene(room, 0.04).texture;
-    scene.environmentIntensity = 0.2;
-    room.dispose(); pmrem.dispose();
-  }
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 600);
   const TAN = Math.tan(THREE.MathUtils.degToRad(20));
 
-  // The star is the key light. Its falloff is softer than inverse-square (decay 1.3) so the outer
-  // worlds stay lit; a cool rim from behind outlines silhouettes against the dark.
-  scene.add(new THREE.HemisphereLight(0x9fb2ff, 0x0b1020, 0.4));
-  const starLight = new THREE.PointLight(0xffd29a, 60, 0, 1.3);
-  scene.add(starLight);
-  const rim = new THREE.DirectionalLight(0x7f9fff, 1.4); rim.position.set(-16, 7, -20); scene.add(rim);
-  const fill = new THREE.DirectionalLight(0xa8b8ff, 0.3); fill.position.set(-10, 12, 14); scene.add(fill);
+  // Lights for the ship and moons; the planets light themselves from the star in their own shader
+  scene.add(new THREE.HemisphereLight(0xc3cde8, 0x141a2c, 0.75));
+  scene.add(new THREE.PointLight(0xffd9ac, 42, 0, 1.3));
+  const rim = new THREE.DirectionalLight(0x8fa8e8, 0.7); rim.position.set(-16, 7, -20); scene.add(rim);
+  const key = new THREE.DirectionalLight(0xdfe6ff, 0.9); key.position.set(6, 12, 18); scene.add(key);
 
-  // Soft glow texture, reused for the star, nebula and world haloes
-  function glowTex(inner, outer) {
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gr.addColorStop(0, inner); gr.addColorStop(0.35, outer); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  // ---- Surfaces: painted ahead of time by tools/paint.html ----
+  const loader = new THREE.TextureLoader(), loading = [];
+  function image(name, data) {
+    const t = new THREE.Texture(); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
+    if (!data) t.colorSpace = THREE.SRGBColorSpace;
+    loading.push(loader.loadAsync('planets/' + name + '.webp').then(l => { t.image = l.image; t.needsUpdate = true; }).catch(() => {}));
     return t;
   }
-  const sprite = (tex, color, scale, opacity) => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const sky = image('nebula'); sky.mapping = THREE.EquirectangularReflectionMapping;
+  scene.background = sky; scene.backgroundIntensity = 1 / 9;
+
+  // Soft round glow, reused for the star's corona and the thruster trail
+  const soft = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (let i = 0; i <= 10; i++) gr.addColorStop(i / 10, 'rgba(255,255,255,' + Math.pow(1 - i / 10, 2.6).toFixed(3) + ')');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const sprite = (color, scale, opacity) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
     s.scale.setScalar(scale); return s;
   };
-  const soft = glowTex('rgba(255,255,255,1)', 'rgba(255,255,255,0.25)');
 
-  // Background: a nebula shell and a twinkling starfield, both shaders
-  const NOISE = `
-    float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-    float vnoise(vec3 x) {
-      vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-      return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-                 mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
-    }
-    float fbm(vec3 p) { float a = 0.5, v = 0.0; for (int i = 0; i < 4; i++) { v += a * vnoise(p); p *= 2.03; a *= 0.5; } return v; }
-`;
-  const bgTime = { value: 0 };
-  (function () {
-    const nebula = new THREE.Mesh(new THREE.SphereGeometry(320, 48, 24), new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false,
-      vertexShader: `varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: NOISE + `
-        varying vec3 vDir;
-        void main() {
-          vec3 d = normalize(vDir);
-          float a = fbm(d * 2.2 + vec3(3.1, 0.0, 1.7));
-          float b = fbm(d * 3.4 + vec3(-2.0, 4.0, 0.5));
-          float band = exp(-pow(d.y * 2.4 + 0.25, 2.0));          // a soft galactic band
-          vec3 base = vec3(0.0016, 0.0024, 0.0085);                 // the deep navy void
-          vec3 indigo = vec3(0.030, 0.022, 0.095), teal = vec3(0.004, 0.030, 0.040);
-          vec3 c = base + indigo * smoothstep(0.5, 0.9, a) * (0.4 + band) + teal * smoothstep(0.58, 0.95, b);
-          gl_FragColor = vec4(c, 1.0);
-        }`
-    }));
-    nebula.renderOrder = -2; scene.add(nebula);
-
-    const n = 3200, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), phase = new Float32Array(n);
+  // Starfield: one draw, twinkling in the vertex shader
+  const bgTime = { value: 0 }, pxScale = { value: ratio };
+  {
+    const n = 2200, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), phase = new Float32Array(n);
     const TEMPS = [[0.62, 0.74, 1.0], [0.82, 0.88, 1.0], [1.0, 1.0, 1.0], [1.0, 0.92, 0.78], [1.0, 0.78, 0.56]];
     for (let i = 0; i < n; i++) {
-      const u = Math.random() * 2 - 1, t = Math.random() * Math.PI * 2, r = 170 + Math.random() * 120, s = Math.sqrt(1 - u * u);
+      const u = Math.random() * 2 - 1, t = Math.random() * Math.PI * 2, r = 230, s = Math.sqrt(1 - u * u);
       pos.set([r * s * Math.cos(t), r * u, r * s * Math.sin(t)], i * 3);
-      const c = TEMPS[Math.min(4, Math.floor(Math.pow(Math.random(), 0.8) * 5))], k = 0.55 + Math.random() * 0.45;
+      const c = TEMPS[Math.min(4, Math.floor(Math.pow(Math.random(), 0.8) * 5))], k = 0.35 + Math.pow(Math.random(), 2) * 0.9;
       col.set([c[0] * k, c[1] * k, c[2] * k], i * 3);
-      size[i] = Math.random() < 0.04 ? 2.6 + Math.random() * 1.6 : 0.9 + Math.random() * 1.1;
+      size[i] = Math.random() < 0.04 ? 3 + Math.random() * 1.6 : 1.3 + Math.random() * 1.1;
       phase[i] = Math.random() * 6.283;
     }
     const g = new THREE.BufferGeometry();
@@ -421,157 +391,188 @@ try {
     g.setAttribute('size', new THREE.BufferAttribute(size, 1));
     g.setAttribute('phase', new THREE.BufferAttribute(phase, 1));
     const stars = new THREE.Points(g, new THREE.ShaderMaterial({
-      uniforms: { uTime: bgTime, uScale: { value: renderer.getPixelRatio() } },
-      transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: bgTime, uScale: pxScale }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: `
         attribute float size; attribute float phase; attribute vec3 color;
-        uniform float uTime; uniform float uScale; varying vec3 vColor; varying float vTw;
+        uniform float uTime; uniform float uScale; varying vec3 vColor;
         void main() {
-          vColor = color;
-          vTw = 0.72 + 0.28 * sin(uTime * (0.6 + fract(phase) * 1.4) + phase);
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = size * uScale * (260.0 / -mv.z);
-          gl_Position = projectionMatrix * mv;
+          vColor = color * (0.75 + 0.25 * sin(uTime * (0.6 + fract(phase) * 1.4) + phase));
+          gl_PointSize = size * uScale;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
       fragmentShader: `
-        varying vec3 vColor; varying float vTw;
+        varying vec3 vColor;
+        void main() { float a = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5)); gl_FragColor = vec4(vColor * 1.3, a); }`
+    }));
+    stars.renderOrder = -1; stars.frustumCulled = false; scene.add(stars);
+  }
+
+  // ---- The star ----
+  const sunTime = { value: 0 };
+  const sunCore = new THREE.Mesh(new THREE.SphereGeometry(1.6, 64, 32), new THREE.ShaderMaterial({
+    uniforms: { uTime: sunTime, map: { value: image('star', true) } },
+    vertexShader: `
+      varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      void main() { vUv = uv; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `
+      uniform sampler2D map; uniform float uTime; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      void main() {
+        float a = texture2D(map, vUv + vec2(uTime * 0.006, 0.0)).r, b = texture2D(map, vUv - vec2(uTime * 0.010, 0.0)).g;
+        float n = a * 0.62 + b * 0.48;
+        float limb = max(dot(normalize(vN), normalize(vV)), 0.0);
+        vec3 c = mix(vec3(0.95, 0.22, 0.03), vec3(1.0, 0.58, 0.16), smoothstep(0.36, 0.56, n));
+        c = mix(c, vec3(1.0, 0.86, 0.52), smoothstep(0.54, 0.72, n));
+        c = c * (0.55 + 0.75 * pow(limb, 0.7)) + vec3(1.0, 0.45, 0.12) * pow(1.0 - limb, 3.0) * 0.9;
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }));
+  scene.add(sunCore);
+  const corona = sprite(0xffa04a, 8.2, 0.55); scene.add(corona);
+  scene.add(sprite(0xff7a30, 17, 0.14));
+
+  // ---- The planets ----
+  const system = new THREE.Group(); scene.add(system);
+  const WORLDS = [
+    { id: 'airflow', r: 5.8, size: 1.0, speed: 0.10, a: 0.6, color: 0x63d2c6, tilt: 0.05, spin: 0.10, lean: 0.35, relief: true },
+    { id: 'reposcout', r: 8.8, size: 1.02, speed: 0.075, a: 2.75, color: 0xa08bff, tilt: -0.04, spin: 0.14, lean: 0.42 },
+    { id: 'learnio', r: 11.8, size: 0.88, speed: 0.058, a: 5.55, color: 0xf2c14e, tilt: 0.03, spin: 0.08, lean: 0.15, relief: true },
+    { id: 'propscout', r: 14.9, size: 1.38, speed: 0.045, a: 4.0, color: 0xff8a70, tilt: -0.03, spin: 0.16, lean: -0.2 }
+  ];
+  const BALL = new THREE.SphereGeometry(1, 64, 40);
+  const WORLD_VERT = `
+    varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+    void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+  const worlds = {};
+  WORLDS.forEach(w => {
+    const plane = new THREE.Group(); plane.rotation.x = w.tilt; system.add(plane);
+    // Orbit line: brightest just behind the planet and fading back along the path. The line turns with the planet.
+    const N = 256, pts = new Float32Array((N + 1) * 3), cols = new Float32Array((N + 1) * 4), c = new THREE.Color(w.color);
+    for (let i = 0; i <= N; i++) {
+      const t = -i / N * Math.PI * 2, k = 0.16 + 0.84 * Math.pow(1 - i / N, 3);
+      pts.set([Math.cos(t) * w.r, 0, Math.sin(t) * w.r], i * 3); cols.set([c.r, c.g, c.b, k], i * 4);
+    }
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.BufferAttribute(pts, 3)); lg.setAttribute('color', new THREE.BufferAttribute(cols, 4));
+    const ring = new THREE.Line(lg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false }));
+    plane.add(ring);
+
+    const body = new THREE.Group(); plane.add(body);
+    const holder = new THREE.Group(); holder.rotation.z = w.lean; body.add(holder);
+    const atmo = { value: c.clone() }, lit = { value: 0 };
+    const ball = new THREE.Mesh(BALL, new THREE.ShaderMaterial({
+      uniforms: { map: { value: image(w.id) }, relief: { value: w.relief ? image(w.id + '-normal', true) : null }, uAtmo: atmo, uLit: lit },
+      defines: w.relief ? { RELIEF: 1 } : {},
+      vertexShader: WORLD_VERT,
+      fragmentShader: `
+        uniform sampler2D map; uniform sampler2D relief; uniform vec3 uAtmo; uniform float uLit; uniform mat4 modelMatrix;
+        varying vec2 vUv; varying vec3 vN; varying vec3 vW;
         void main() {
-          float d = length(gl_PointCoord - 0.5);
-          float a = smoothstep(0.5, 0.0, d); a *= a;
-          gl_FragColor = vec4(vColor * vTw * 1.15, a);
+          vec4 t = texture2D(map, vUv);
+          vec3 G = normalize(vN), N = G, L = normalize(-vW), V = normalize(cameraPosition - vW);   // the star is at the origin
+          #ifdef RELIEF
+            N = normalize(mat3(modelMatrix) * (texture2D(relief, vUv).xyz * 2.0 - 1.0));
+          #endif
+          float day = clamp((dot(N, L) + 0.10) / 1.10, 0.0, 1.0);
+          float f = pow(1.0 - max(dot(G, V), 0.0), 3.0);
+          vec3 c = t.rgb * (vec3(1.0, 0.94, 0.85) * day * 1.65 + vec3(0.040, 0.050, 0.095) + vec3(0.10, 0.12, 0.17) * max(dot(N, V), 0.0));
+          c += uAtmo * f * (0.08 + 0.70 * smoothstep(-0.35, 0.55, dot(G, L)));
+          gl_FragColor = vec4(c, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`
     }));
-    stars.renderOrder = -1; scene.add(stars);
-  })();
+    ball.scale.setScalar(w.size); holder.add(ball);
+    // Atmosphere: a thin glow outside the edge, strongest on the lit side
+    const air = new THREE.Mesh(BALL, new THREE.ShaderMaterial({
+      uniforms: { uAtmo: atmo, uLit: lit }, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: WORLD_VERT,
+      fragmentShader: `
+        uniform vec3 uAtmo; uniform float uLit; varying vec3 vN; varying vec3 vW;
+        void main() {
+          vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
+          float a = pow(clamp(-dot(N, V) / 0.46, 0.0, 1.0), 2.4);
+          float s = smoothstep(-0.55, 0.65, dot(N, normalize(-vW)));
+          gl_FragColor = vec4(uAtmo * a * (0.03 + 0.42 * s) * (1.0 + 0.5 * uLit), 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
+    }));
+    air.scale.setScalar(w.size * 1.12); holder.add(air);
+    worlds[w.id] = Object.assign({}, w, { ring, body, holder, ball, lit, extra: 0 });
+  });
 
-  const std = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ roughness: 0.38, metalness: 0.55, clearcoat: 0.3, clearcoatRoughness: 0.35, flatShading: true }, o));
-  const mats = {
-    hull: std({ color: 0x9aa6c4 }), dark: std({ color: 0x55618a }), deck: std({ color: 0x737f9f }),
-    amber: std({ color: 0xf2c14e, metalness: 0.15 }),
-    coral: std({ color: 0xff8a70, metalness: 0.15 }),
-    line: new THREE.MeshStandardMaterial({ color: 0x3a2f14, emissive: 0xffd36e, emissiveIntensity: 0.9 }),
-    window: new THREE.MeshStandardMaterial({ color: 0x0f2b30, emissive: 0x63d2c6, emissiveIntensity: 2.4 }),
-    thrust: new THREE.MeshBasicMaterial({ color: 0x8ff0e6 }),
-    teal: new THREE.MeshBasicMaterial({ color: 0x63d2c6 }),
-    violet: new THREE.MeshBasicMaterial({ color: 0xb6a6ff }),
-    gold: new THREE.MeshBasicMaterial({ color: 0xffd36e })
+  // RepoScout's ring, with the planet's shadow falling across it
+  const ringCentre = { value: new THREE.Vector3() }, ringRadius = { value: 1 };
+  {
+    const o = worlds.reposcout, disc = new THREE.Mesh(new THREE.RingGeometry(o.size * 1.42, o.size * 2.35, 128, 1), new THREE.ShaderMaterial({
+      uniforms: { uC: ringCentre, uR: ringRadius }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+      vertexShader: 'varying float vR; varying vec3 vW; void main() { vR = length(position.xy); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `
+        uniform vec3 uC; uniform float uR; varying float vR; varying vec3 vW;
+        void main() {
+          float r = (vR / ${o.size.toFixed(2)} - 1.42) / 0.93;
+          float bands = 0.62 + 0.22 * sin(r * 23.0) + 0.14 * sin(r * 51.0 + 1.3);
+          float a = smoothstep(0.0, 0.05, r) * smoothstep(1.0, 0.90, r) * bands;
+          a *= 1.0 - 0.9 * smoothstep(0.035, 0.015, abs(r - 0.62));                  // the gap
+          vec3 L = normalize(-vW), q = uC - vW; float t = dot(q, L);
+          float shade = t > 0.0 ? smoothstep(uR * 0.92, uR * 1.06, length(q - L * t)) : 1.0;
+          gl_FragColor = vec4(mix(vec3(0.46, 0.38, 0.78), vec3(0.95, 0.86, 0.92), r) * (0.07 + 1.05 * shade), a * 0.85);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
+    }));
+    disc.rotation.x = -Math.PI / 2; o.holder.add(disc);
+  }
+
+  // Open source gets one moon per pull request; merged ones are violet, like the label in the panel
+  const moons = new THREE.Group(); worlds.airflow.body.add(moons);
+  const MOON = new THREE.IcosahedronGeometry(0.13, 3);
+  const moonMat = { merged: new THREE.MeshStandardMaterial({ color: 0xb6a6ff, roughness: 0.8 }), open: new THREE.MeshStandardMaterial({ color: 0x8a93a8, roughness: 0.95 }) };
+  buildMoons = function () {
+    moons.clear();
+    PRS.slice(0, 8).forEach((r, i, all) => {
+      const m = new THREE.Mesh(MOON, r.status === 'merged' ? moonMat.merged : moonMat.open);
+      m.userData = { a: i / all.length * Math.PI * 2, r: 1.55 + (i % 3) * 0.24, s: 0.42 - (i % 3) * 0.07 };
+      moons.add(m);
+    });
   };
-  const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
+  buildMoons();
+
+  // ---- The ship: a web version of Deep Space's seeded generator ----
+  const mats = {
+    hull: { color: 0x9aa6c4 }, dark: { color: 0x55618a }, deck: { color: 0x737f9f }, amber: { color: 0xf2c14e },
+    window: { color: 0x9ff5ea, glow: true }, thrust: { color: 0xb5fff6, glow: true }
+  };
+  const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo); m.userData.mat = mat; m.position.set(x, y, z); return m; };
+  const shipMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.55, metalness: 0.25 });
+  const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  // The ship is 60-150 small parts. Welding them into two meshes draws it in two calls instead of one per part.
+  function weld(group) {
+    group.updateMatrixWorld(true);
+    const lists = { solid: [], glow: [] };
+    group.traverse(o => {
+      if (!o.isMesh) return;
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      g.deleteAttribute('uv'); g.applyMatrix4(o.matrixWorld);
+      const c = new THREE.Color(o.userData.mat.color), n = g.attributes.position.count, col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      lists[o.userData.mat.glow ? 'glow' : 'solid'].push(g); o.geometry.dispose();
+    });
+    const out = new THREE.Group();
+    if (lists.solid.length) out.add(new THREE.Mesh(THREE.mergeGeometries(lists.solid), shipMat));
+    if (lists.glow.length) out.add(new THREE.Mesh(THREE.mergeGeometries(lists.glow), glowMat));
+    [...lists.solid, ...lists.glow].forEach(g => g.dispose());
+    return out;
+  }
   function fit(obj, target) {
     const bb = new THREE.Box3().setFromObject(obj), size = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
     obj.position.sub(c);
     const w = new THREE.Group(); w.add(obj); w.scale.setScalar(target / Math.max(size.x, size.y, size.z));
     return w;
   }
-
-  // The star
-  const sun = new THREE.Group(); scene.add(sun);
-  const sunTime = { value: 0 };
-  const sunCore = mesh(new THREE.SphereGeometry(1.5, 64, 32), new THREE.ShaderMaterial({
-    uniforms: { uTime: sunTime },
-    vertexShader: `
-      varying vec3 vN; varying vec3 vP; varying vec3 vV;
-      void main() {
-        vN = normalize(normalMatrix * normal); vP = position;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz);
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: NOISE + `
-      uniform float uTime; varying vec3 vN; varying vec3 vP; varying vec3 vV;
-      void main() {
-        float n = fbm(vP * 1.7 + vec3(0.0, uTime * 0.12, uTime * 0.05));
-        float cells = fbm(vP * 4.5 - vec3(uTime * 0.08));
-        float limb = pow(max(dot(normalize(vN), normalize(vV)), 0.0), 0.55);
-        vec3 deep = vec3(1.0, 0.38, 0.10), mid = vec3(1.0, 0.70, 0.32), hot = vec3(1.0, 0.93, 0.74);
-        vec3 c = mix(deep, mid, smoothstep(0.25, 0.6, n));
-        c = mix(c, hot, smoothstep(0.55, 0.85, n + cells * 0.25));
-        gl_FragColor = vec4(c * (0.55 + 0.5 * limb) * 1.7, 1.0);  // >1: bright enough to bloom
-      }`
-  }));
-  sun.add(sunCore);
-  sun.add(sprite(soft, 0xffb85c, 6.5, 0.28));
-  sun.add(sprite(soft, 0xff8a3c, 13, 0.07));
-  sun.userData.id = 'about';
-
-  // Worlds: each project is an object on its own orbit
-  const system = new THREE.Group(); scene.add(system);
-  const WORLDS = [
-    { id: 'airflow', r: 5.8, speed: 0.10, a: 0.6, color: 0x63d2c6, tilt: 0.05 },
-    { id: 'reposcout', r: 8.8, speed: 0.075, a: 2.9, color: 0xa08bff, tilt: -0.04 },
-    { id: 'learnio', r: 11.8, speed: 0.058, a: 4.6, color: 0xf2c14e, tilt: 0.03 },
-    { id: 'propscout', r: 14.8, speed: 0.045, a: 3.9, color: 0xff8a70, tilt: -0.03 }
-  ];
-  const worlds = {};
-  WORLDS.forEach(w => {
-    const pts = [];
-    for (let i = 0; i <= 160; i++) { const t = i / 160 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(t) * w.r, 0, Math.sin(t) * w.r)); }
-    const ring = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: w.color, transparent: true, opacity: 0.16 }));
-    const plane = new THREE.Group(); plane.rotation.x = w.tilt; plane.add(ring); system.add(plane);
-    const body = new THREE.Group(); plane.add(body);
-    const holder = new THREE.Group(); body.add(holder);
-    const halo = sprite(soft, w.color, 4.2, 0.16); body.add(halo);
-    worlds[w.id] = Object.assign({}, w, { ring, body, holder, halo, extra: 0, hover: 0 });
-  });
-
-  // Airflow: a task graph with one lit path
-  (function () {
-    const g = new THREE.Group();
-    const N = [[-2.4, 0, 0], [-0.8, 1.1, 0.4], [-0.8, -1.1, -0.4], [0.8, 0.6, 0.2], [0.8, -1.2, 0.5], [2.4, 0, 0]];
-    const E = [[0, 1], [0, 2], [1, 3], [2, 3], [2, 4], [3, 5], [4, 5]], lit = new Set(['0-2', '2-3', '3-5']);
-    N.forEach((p, i) => g.add(mesh(new THREE.BoxGeometry(0.9, 0.55, 0.55), (i === 0 || i === 5) ? mats.teal : mats.hull, ...p)));
-    E.forEach(([a, b]) => {
-      const A = new THREE.Vector3(...N[a]), B = new THREE.Vector3(...N[b]);
-      const rod = mesh(new THREE.CylinderGeometry(0.05, 0.05, A.distanceTo(B) - 0.8, 6), lit.has(a + '-' + b) ? mats.teal : mats.dark);
-      rod.position.copy(A.clone().add(B).multiplyScalar(0.5));
-      rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
-      g.add(rod);
-    });
-    worlds.airflow.holder.add(fit(g, 2.6));
-  })();
-
-  // RepoScout: a search dish with results in orbit, one picked
-  (function () {
-    const g = new THREE.Group();
-    g.add(mesh(new THREE.CylinderGeometry(0.12, 0.25, 1.4, 10), mats.dark, 0, -0.5, 0));
-    const dish = mesh(new THREE.SphereGeometry(1.3, 28, 12, 0, Math.PI * 2, 0, Math.PI * 0.32), mats.hull, 0, 0.9, 0);
-    dish.rotation.x = Math.PI; g.add(dish);
-    g.add(mesh(new THREE.SphereGeometry(0.13, 12, 8), mats.violet, 0, 1.15, 0));
-    const orbit = new THREE.Group();
-    for (let i = 0; i < 9; i++) {
-      const a = i / 9 * Math.PI * 2, r = 1.9 + (i % 3) * 0.22;
-      orbit.add(mesh(new THREE.OctahedronGeometry(i === 2 ? 0.2 : 0.12), i === 2 ? mats.gold : mats.deck, Math.cos(a) * r, -0.2 + (i % 2) * 0.45, Math.sin(a) * r));
-    }
-    g.add(orbit);
-    worlds.reposcout.holder.add(fit(g, 2.8));
-    worlds.reposcout.spinner = orbit;
-  })();
-
-  // LearnIO: a stack of data platters with a scanning ring
-  (function () {
-    const g = new THREE.Group();
-    for (let i = 0; i < 6; i++) g.add(mesh(new THREE.CylinderGeometry(1, 1, 0.26, 36), i === 3 ? mats.amber : (i % 2 ? mats.deck : mats.hull), 0, i * 0.4 - 1, 0));
-    g.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 2.6, 12), mats.gold));
-    const scan = mesh(new THREE.TorusGeometry(1.35, 0.04, 8, 72), mats.gold); scan.rotation.x = Math.PI / 2; g.add(scan);
-    worlds.learnio.holder.add(fit(g, 2.4));
-    worlds.learnio.scan = scan;
-  })();
-
-  // PropScout: a predicted stat distribution, cut by the sportsbook line; bars past it (the over) glow
-  (function () {
-    const g = new THREE.Group();
-    const P = [0.03, 0.07, 0.12, 0.17, 0.18, 0.15, 0.11, 0.08, 0.05, 0.03, 0.01];
-    const LINE = 4.5;                       // between bar 4 and bar 5
-    g.add(mesh(new THREE.BoxGeometry(P.length * 0.42 + 0.3, 0.14, 0.7), mats.dark, 0, -0.87, 0));
-    P.forEach((p, i) => {
-      const h = 0.12 + p * 9;
-      g.add(mesh(new THREE.BoxGeometry(0.32, h, 0.32), i > LINE ? mats.coral : mats.hull, (i - (P.length - 1) / 2) * 0.42, -0.8 + h / 2, 0));
-    });
-    const line = mesh(new THREE.BoxGeometry(0.035, 2.1, 0.55), mats.line, (LINE - (P.length - 1) / 2) * 0.42, 0.15, 0);
-    g.add(line);
-    worlds.propscout.holder.add(fit(g, 2.7));
-  })();
-
-  // The ship: a web version of Deep Space's seeded generator
   function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function buildShip(seed) {
     const rng = mulberry32(seed), R = (a, b) => a + Math.floor(rng() * (b - a + 1));
@@ -606,12 +607,12 @@ try {
       const f = mesh(new THREE.CircleGeometry(0.62, 16), mats.thrust, x, 0, -1.16); f.rotation.y = Math.PI; s.add(f); parts += 2;
     }
     shipParts = parts;
-    return fit(s, 2.4);
+    return fit(weld(s), 1.4);
   }
   const ship = new THREE.Group(); scene.add(ship);
   const shipModel = new THREE.Group(); ship.add(shipModel);
   rebuildShip = function () {
-    while (shipModel.children.length) { const c = shipModel.children.pop(); c.traverse(o => o.geometry && o.geometry.dispose()); }
+    shipModel.traverse(o => o.geometry && o.geometry.dispose()); shipModel.clear();
     shipModel.add(buildShip(shipSeed));
     shipModel.scale.setScalar(reduce ? 1 : 0.6);
   };
@@ -619,103 +620,113 @@ try {
   if (selected === 'ship') renderPanel();   // a link straight to the ship opened the panel before it was built ("0 parts")
 
   // Thruster trail
-  const TRAIL = 140, tPos = new Float32Array(TRAIL * 3), tCol = new Float32Array(TRAIL * 3), tLife = new Float32Array(TRAIL);
+  const TRAIL = 120, tPos = new Float32Array(TRAIL * 3), tCol = new Float32Array(TRAIL * 3), tLife = new Float32Array(TRAIL);
   const tGeo = new THREE.BufferGeometry();
   tGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
   tGeo.setAttribute('color', new THREE.BufferAttribute(tCol, 3));
-  scene.add(new THREE.Points(tGeo, new THREE.PointsMaterial({ size: 0.32, map: soft, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
-  let tNext = 0;
+  const trail = new THREE.Points(tGeo, new THREE.PointsMaterial({ size: 0.34, map: soft, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  trail.frustumCulled = false; scene.add(trail);
+  let tNext = 0, tClock = 0;
   function emit(p) {
     const i = tNext; tNext = (tNext + 1) % TRAIL;
-    tPos.set([p.x + (Math.random() - 0.5) * 0.12, p.y + (Math.random() - 0.5) * 0.12, p.z + (Math.random() - 0.5) * 0.12], i * 3);
+    tPos[i * 3] = p.x + (Math.random() - 0.5) * 0.1; tPos[i * 3 + 1] = p.y + (Math.random() - 0.5) * 0.1; tPos[i * 3 + 2] = p.z + (Math.random() - 0.5) * 0.1;
     tLife[i] = 1;
   }
 
-  // Ship movement: patrols near the star, flies to the chosen world
-  const shipPos = new THREE.Vector3(3.6, 0.6, 0), shipVel = new THREE.Vector3(0, 0, 1), fwd = new THREE.Vector3(0, 0, 1);
-  ship.position.copy(shipPos);
-  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), away = new THREE.Vector3();
-  let patrol = 0;
-  function worldPos(id, out) { return worlds[id].body.getWorldPosition(out); }
-  function shipGoal(out) {
-    if (selected && worlds[selected]) {
-      worldPos(selected, out);
-      tmp2.set(out.x, 0, out.z).normalize();
-      // Park beside the world, slightly toward the viewer, so neither hides the other
-      return out.add(tmp2.set(-tmp2.z * 2.6 + tmp2.x * 0.9, 1.1, tmp2.x * 2.6 + tmp2.z * 0.9));
-    }
-    return null;
-  }
-
-  // Post-processing: scene -> bloom (bright parts only) -> vignette -> tone mapping and sRGB
-  let composer = null, bloom = null;
-  if (post) {
-    const small = Math.min(window.innerWidth, window.innerHeight) < 720;
-    composer = new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: small ? 0 : 2 }));
-    composer.addPass(new THREE.RenderPass(scene, camera));
-    bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.3, 1.15);
-    composer.addPass(bloom);
-    const vignette = new THREE.ShaderPass(THREE.VignetteShader);
-    vignette.uniforms.offset.value = 1.1; vignette.uniforms.darkness.value = 1.0;  // >1 would push edges negative, which ACES turns grey
-    composer.addPass(vignette);
-    composer.addPass(new THREE.OutputPass());
-  }
-
-  // Framing
-  let W = 1, H = 1, portrait = false, focusR = 1;
+  // ---- Framing ----
+  let W = 1, H = 1, portrait = false, bodyScale = 1, dirty = true;
   function resize() {
+    dirty = false;
     W = app.clientWidth; H = app.clientHeight;
     if (!W || !H) return;
+    renderer.setPixelRatio(ratio); pxScale.value = ratio;
     renderer.setSize(W, H, false);
-    if (composer) {
-      composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(W, H);
-      // Bloom is a soft glow: half resolution looks the same and costs a quarter as much.
-      const r = renderer.getPixelRatio();
-      bloom.setSize(Math.max(1, Math.round(W * r / 2)), Math.max(1, Math.round(H * r / 2)));
-    }
-    camera.aspect = W / H; camera.updateProjectionMatrix();
-    portrait = W < 720;
-    const s = portrait ? 1.7 : 1;
-    WORLDS.forEach(w => worlds[w.id].holder.scale.setScalar(s));
-    ship.scale.setScalar(s);
+    camera.aspect = W / H;
+    portrait = W < 720; bodyScale = portrait ? 1.35 : 1;
+    WORLDS.forEach(w => worlds[w.id].holder.scale.setScalar(bodyScale));
+    moons.scale.setScalar(bodyScale); ringRadius.value = worlds.reposcout.size * bodyScale;
   }
-  new ResizeObserver(resize).observe(app); resize();
+  // Resizing clears the canvas, so it waits for the next frame, which draws straight after. No flash.
+  new ResizeObserver(() => { dirty = true; }).observe(app); resize();
 
-  const camPos = new THREE.Vector3(0, 14, 30), camLook = new THREE.Vector3(), wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), away = new THREE.Vector3();
+  const camDir = new THREE.Vector3(), camRight = new THREE.Vector3();
+  const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), wantPos = new THREE.Vector3(), wantLook = new THREE.Vector3();
   const off = { x: 0, y: 0 };
-  let fly = null;
-  onSelect = () => { fly = { t: 0, p: camPos.clone(), l: camLook.clone(), f: camera.fov }; };
+  let fly = null, side = 1;
+  function worldPos(id, out) { return worlds[id].body.getWorldPosition(out); }
+  // A close-up looks from beside the planet, a little toward the star, so about two thirds of the face is lit.
+  function closeUp(id) {
+    worldPos(id, tmp); tmp.y = 0; tmp.normalize();                    // outward from the star
+    camDir.set(-tmp.z * side, 0, tmp.x * side).multiplyScalar(0.92).addScaledVector(tmp, -0.38).normalize();
+    camRight.crossVectors(UP, camDir).normalize();
+  }
+  let angle = 0;
+  function openAngle(at, dist, height) {
+    let best = 0, bestScore = -1;
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * Math.PI * 2, from = new THREE.Vector3(at.x + Math.cos(a) * dist, at.y + height, at.z + Math.sin(a) * dist), look = at.clone().sub(from);
+      let score = 9;
+      for (const w of WORLDS) { const v = worldPos(w.id, away).clone().sub(from); score = Math.min(score, v.angleTo(look) - Math.atan(w.size * 1.6 / v.length())); }
+      if (at.lengthSq() > 1 && Math.abs(Math.cos(a) * fwd.x + Math.sin(a) * fwd.z) > 0.72) continue;   // show the ship from the side, not nose-on
+      if (at.lengthSq() > 1) { const v = from.clone().negate(); score = Math.min(score, v.angleTo(look) - Math.atan(2.4 / v.length())); }   // and the star, when looking at the ship
+      if (score > bestScore) { bestScore = score; best = a; }
+    }
+    return best;
+  }
+  onSelect = () => {
+    if (selected === 'about') angle = openAngle(tmp.set(0, 0, 0).clone(), 12.5, 4.5);
+    if (selected === 'ship') angle = openAngle(shipPos.clone(), 5.6, 2);
+    if (worlds[selected]) {      // approach from whichever side has no other planet close behind this one
+      const clear = [1, -1].map(sd => {
+        side = sd; closeUp(selected); const at = worldPos(selected, new THREE.Vector3());
+        const from = at.clone().addScaledVector(camDir, 8);
+        return Math.min(0.6, ...WORLDS.filter(w => w.id !== selected).map(w => worldPos(w.id, away).sub(from).angleTo(tmp2.copy(at).sub(from))));
+      });
+      side = clear[0] >= clear[1] ? 1 : -1;
+    }
+    fly = { t: 0, p: camPos.clone(), l: camLook.clone(), f: camera.fov, d: selected ? 1.9 : 1.5 };
+  };
   function overview() {
-    const R = 16.8;                       // outer orbit plus the world's size
-    const elev = portrait ? 1.05 : 0.62;  // steeper on narrow screens so the system fits
-    const hFit = R / (TAN * camera.aspect);
-    const vFit = (R * Math.sin(elev) + 3.5) / TAN;   // room above the dock
+    const R = 16.8;                       // outer orbit plus the planet's size
+    const elev = portrait ? 1.05 : 0.50;  // steeper on narrow screens so the system fits
+    const hFit = R / (TAN * camera.aspect), vFit = (R * Math.sin(elev) + 3.2) / TAN;
     const d = Math.max(hFit, vFit) * 1.05;
     wantPos.set(0, Math.sin(elev) * d, Math.cos(elev) * d);
-    wantLook.set(0, portrait ? -1.6 : -1.4, 0);
+    wantLook.set(0, portrait ? -1.6 : -1.2, 0);
   }
 
-  // Picking
-  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+  // ---- Ship movement: patrols near the star, flies to the chosen planet ----
+  const shipPos = new THREE.Vector3(3.8, 0.6, 0), shipVel = new THREE.Vector3(0, 0, 1), fwd = new THREE.Vector3(0, 0, 1);
+  ship.position.copy(shipPos);
+  let patrol = 0;
+  function shipGoal(out) {
+    if (!worlds[selected]) return null;
+    closeUp(selected); worldPos(selected, out);
+    const r = worlds[selected].size * bodyScale;   // beside the planet, on the side away from the panel
+    return out.addScaledVector(camRight, portrait ? r * 0.55 : -(r + 0.55)).addScaledVector(camDir, portrait ? r : 0.9).addScaledVector(UP, portrait ? 0 : -r * 0.62);
+  }
+
+  // ---- Picking: compare the pointer with where each thing is on screen. No raycasts. ----
+  const TARGETS = [...WORLDS.map(w => w.id), 'ship', 'about'];
+  function targetPos(id, out) { return id === 'about' ? out.set(0, 0, 0) : id === 'ship' ? out.copy(shipPos) : worldPos(id, out); }
+  function targetRadius(id) { return id === 'about' ? 1.6 : id === 'ship' ? 0.8 : worlds[id].size * bodyScale; }
   let hovered = '', down = null;
   function pick(e) {
-    const r = canvas.getBoundingClientRect();
-    ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(ptr, camera);
-    const hits = [];
-    for (const w of WORLDS) { const h = ray.intersectObject(worlds[w.id].holder, true)[0]; if (h) hits.push([h.distance, w.id]); }
-    let h = ray.intersectObject(shipModel, true)[0]; if (h) hits.push([h.distance, 'ship']);
-    h = ray.intersectObject(sunCore, false)[0]; if (h) hits.push([h.distance, 'about']);
-    // Generous targets: also accept clicks near a world's screen position
-    if (!hits.length) {
-      for (const w of WORLDS) {
-        worldPos(w.id, tmp).project(camera);
-        const dx = (tmp.x - ptr.x) * W / 2, dy = (tmp.y - ptr.y) * H / 2;
-        if (Math.hypot(dx, dy) < 34) hits.push([0, w.id]);
-      }
+    const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    let best = '', bestD = Infinity;
+    for (const id of TARGETS) {
+      const dist = targetPos(id, tmp).distanceTo(camera.position), rad = targetRadius(id) / (dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * H / 2;
+      tmp.project(camera); if (tmp.z > 1) continue;
+      const d = Math.hypot((tmp.x + 1) / 2 * W - x, (1 - tmp.y) / 2 * H - y);
+      if (d < Math.max(rad * 1.1, 26) && dist < bestD) { best = id; bestD = dist; }
     }
-    hits.sort((a, b) => a[0] - b[0]);
-    return hits.length ? hits[0][1] : '';
+    return best;
+  }
+  function hover(id) {
+    if (id === hovered) return;
+    hovered = id; canvas.style.cursor = id ? 'pointer' : 'default';
+    if (!selected) hint.innerHTML = id ? '<b>' + PLACES[id].name + '</b>, click to visit' : DEFAULT_HINT;
   }
   canvas.addEventListener('pointermove', e => {
     if (down) {
@@ -726,59 +737,60 @@ try {
       }
       down.lx = e.clientX; return;
     }
-    hovered = pick(e);
-    canvas.style.cursor = hovered ? 'pointer' : 'default';
-    if (!selected) hint.innerHTML = hovered ? '<b>' + PLACES[hovered].name + '</b>, click to visit' : DEFAULT_HINT;
+    hover(pick(e));
   });
   canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, lx: e.clientX, moved: false }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointerup', e => { if (down && !down.moved) select(pick(e)); down = null; });
   canvas.addEventListener('pointercancel', () => { down = null; });
-  canvas.addEventListener('pointerleave', () => { if (!down) { hovered = ''; if (!selected) hint.innerHTML = DEFAULT_HINT; } });
+  canvas.addEventListener('pointerleave', () => { if (!down) hover(''); });
 
-  // Loop
-  const timer = new THREE.Timer(); timer.connect(document); let time = 0;
-  // Draw at most ~60 times a second: on a 120 or 144 Hz screen the scene was drawn 2-2.4x as often for no visible gain.
-  const MIN_GAP = 1000 / 60 - 1.5;
-  let lastDraw = 0;
-  // Adaptive quality: if the average frame interval over the last second stays above ~22 ms (under ~45 fps),
-  // drop the render resolution a step; if it is fast again for a few seconds, step back up.
-  let ratio = MAX_RATIO, sampleStart = 0, frames = 0, fastSeconds = 0;
+  // Names beside the planets in the overview. They only ever move by transform.
+  const labels = WORLDS.map(w => {
+    const el = document.createElement('span'); el.textContent = PLACES[w.id].name; el.setAttribute('aria-hidden', 'true');
+    document.getElementById('labels').append(el); return { id: w.id, el };
+  });
+  function placeLabels() {
+    for (const l of labels) {
+      const dist = worldPos(l.id, tmp).distanceTo(camera.position), rad = worlds[l.id].size * bodyScale / (dist * TAN) * H / 2;
+      tmp.project(camera);
+      l.el.style.transform = 'translate3d(' + ((tmp.x + 1) / 2 * W).toFixed(1) + 'px,' + ((1 - tmp.y) / 2 * H + rad * 1.25 + 8).toFixed(1) + 'px,0) translateX(-50%)';
+    }
+  }
+
+  // ---- Loop: draws at the screen's own refresh rate ----
+  // If the average frame stays slow, lower the resolution a step, but never below one pixel per CSS pixel,
+  // and never back up again, so the picture does not keep changing sharpness.
+  let sampleStart = 0, frames = 0, slow = 0, last = 0, time = 0;
   function quality(now) {
-    if (!sampleStart) { sampleStart = now; return; }
+    if (!sampleStart || now - last > 250) { sampleStart = now; frames = 0; return; }   // first frame, or back from a hidden tab
     frames++;
     if (now - sampleStart < 1000) return;
-    const avg = (now - sampleStart) / frames;
-    sampleStart = now; frames = 0;
-    let next = ratio;
-    if (avg > 22 && ratio > 0.6) { next = Math.max(0.6, ratio - 0.2); fastSeconds = 0; }
-    else if (avg < 18 && ratio < MAX_RATIO) { if (++fastSeconds >= 4) { next = Math.min(MAX_RATIO, ratio + 0.15); fastSeconds = 0; } }
-    else fastSeconds = 0;
-    if (next !== ratio) { ratio = next; renderer.setPixelRatio(ratio); resize(); }
+    const avg = (now - sampleStart) / frames; sampleStart = now; frames = 0;
+    slow = avg > 21 ? slow + 1 : 0;
+    if (slow >= 2 && ratio > MIN_RATIO) { ratio = Math.max(MIN_RATIO, ratio - 0.25); slow = 0; dirty = true; }
   }
-  function frame(now = performance.now()) {
-    if (now - lastDraw < MIN_GAP) { requestAnimationFrame(frame); return; }
-    lastDraw = now;
-    quality(now);
-    timer.update();
-    const dt = Math.min(timer.getDelta(), 0.05); time += dt;
-    const pace = reduce ? 0 : (selected ? 0.25 : 1);
+  const ease = (rate, dt) => 1 - Math.exp(-rate * dt);   // the same motion at 60 and 165 Hz
 
-    // Orbits
+  function step(dt) {
+    time += dt;
+    const pace = reduce ? 0 : (selected ? 0.12 : 1), e10 = ease(7, dt);
     for (const w of WORLDS) {
       const o = worlds[w.id];
       w.a += w.speed * dt * pace;
-      o.body.position.set(Math.cos(w.a) * w.r, Math.sin(time * 0.8 + w.r) * (reduce ? 0 : 0.15), Math.sin(w.a) * w.r);
-      o.holder.rotation.y = (reduce ? 0 : time * 0.25) + o.extra;
-      const lit = selected === w.id || hovered === w.id, dim = !!selected && !lit;   // stage the focus
-      o.ring.material.opacity += ((lit ? 0.55 : dim ? 0.04 : 0.16) - o.ring.material.opacity) * 0.1;
-      o.halo.material.opacity += ((lit ? 0.32 : dim ? 0.03 : 0.14) - o.halo.material.opacity) * 0.1;
+      o.body.position.set(Math.cos(w.a) * w.r, 0, Math.sin(w.a) * w.r);
+      o.ring.rotation.y = -w.a;
+      o.ball.rotation.y = (reduce ? 0 : time * w.spin) + o.extra;
+      const lit = selected === w.id || (!selected && hovered === w.id);
+      o.ring.material.opacity += ((selected ? 0.07 : lit ? 0.95 : 0.6) - o.ring.material.opacity) * e10;
+      o.lit.value += ((lit ? 1 : 0) - o.lit.value) * e10;
     }
-    if (!reduce) {
-      worlds.reposcout.spinner.rotation.y += dt * 0.6;
-      worlds.learnio.scan.position.y = Math.sin(time * 1.8) * 1.05;
-      sunCore.rotation.y += dt * 0.1;
-      sunTime.value += dt; bgTime.value += dt;
+    for (const m of moons.children) {
+      const u = m.userData; if (!reduce) u.a += u.s * dt;
+      m.position.set(Math.cos(u.a) * u.r, Math.sin(u.a) * u.r * 0.28, Math.sin(u.a) * u.r);
     }
+    system.updateMatrixWorld(true);
+    worldPos('reposcout', ringCentre.value);
+    if (!reduce) { sunTime.value += dt; bgTime.value += dt; corona.material.opacity = 0.55 + Math.sin(time * 0.9) * 0.04; }
 
     // Ship
     const goal = shipGoal(tmp);
@@ -787,11 +799,10 @@ try {
     else {
       // Home is a patrol loop around the star; while the ship itself is selected it holds still there
       if (selected !== 'ship') patrol += dt * (reduce ? 0 : 0.35);
-      target = tmp.set(Math.cos(patrol) * 3.8, 0.8 + Math.sin(patrol * 2) * 0.3, Math.sin(patrol) * 3.8);
+      target = tmp.set(Math.cos(patrol) * 3.9, 0.8 + Math.sin(patrol * 2) * 0.3, Math.sin(patrol) * 3.9);
     }
     {
-      // Fly around the star, not through it: when the straight line to the goal crosses the star
-      // (a world on the far side), aim for a point beside it. Crossing the sun's face blew the ship out to white.
+      // Fly around the star, not through it: when the straight line to the goal crosses the star, aim beside it.
       const gx = target.x - shipPos.x, gz = target.z - shipPos.z, L2 = gx * gx + gz * gz, SAFE = 3.4;
       const u = L2 > 0 ? Math.max(0, Math.min(1, -(shipPos.x * gx + shipPos.z * gz) / L2)) : 0;
       let cx = shipPos.x + gx * u, cz = shipPos.z + gz * u;
@@ -802,74 +813,80 @@ try {
         aimAt.set(cx / n * (SAFE + 2), target.y, cz / n * (SAFE + 2));
       }
       const dist = shipPos.distanceTo(target), toGoal = tmp2.copy(aimAt).sub(shipPos);
-      // Travel fast when away from where it should be, then settle into a slow cruise
       const far = goal || dist > 1.2;
       const speed = far ? Math.min(16, dist * 2.2) : (selected === 'ship' ? dist * 2 : 1.6);
       const desired = toGoal.length() > 0.001 ? toGoal.normalize().multiplyScalar(speed) : toGoal.set(0, 0, 0);
-      shipVel.lerp(desired, Math.min(1, dt * (far ? 2.6 : 3)));
+      shipVel.lerp(desired, ease(far ? 2.6 : 3, dt));
       shipPos.addScaledVector(shipVel, dt);
     }
     ship.position.copy(shipPos);
     const sp = shipVel.length();
-    if (sp > 0.3) { fwd.lerp(tmp2.copy(shipVel).normalize(), Math.min(1, dt * 4)).normalize(); }
-    else if (goal) { fwd.lerp(worldPos(selected, tmp2).sub(shipPos).setY(0).normalize(), Math.min(1, dt * 2)).normalize(); }
+    if (sp > 0.3) fwd.lerp(tmp2.copy(shipVel).normalize(), ease(4, dt)).normalize();
+    else if (goal) fwd.lerp(tmp2.copy(camRight).addScaledVector(camDir, 0.35).normalize(), ease(2, dt)).normalize();
     ship.lookAt(tmp2.copy(shipPos).add(fwd));
-    shipModel.scale.setScalar(shipModel.scale.x + (1 - shipModel.scale.x) * 0.08);
-    if (sp > 0.8) { const back = tmp2.copy(shipPos).addScaledVector(fwd, -1.45 * ship.scale.x); emit(back); if (sp > 6) emit(back); }
+    shipModel.scale.setScalar(shipModel.scale.x + (1 - shipModel.scale.x) * ease(5, dt));
+    tClock += dt;                                                // spaced by time, so the trail looks the same at any frame rate
+    const gap = sp > 6 ? 1 / 110 : 1 / 55;
+    if (sp > 0.8) while (tClock > gap) { tClock -= gap; emit(tmp2.copy(shipPos).addScaledVector(fwd, -0.85 - Math.min(tClock, 0.05) * sp)); }
+    else tClock = 0;
     for (let i = 0; i < TRAIL; i++) {
-      if (tLife[i] <= 0) { tCol[i * 3] = tCol[i * 3 + 1] = tCol[i * 3 + 2] = 0; continue; }
-      tLife[i] -= dt * 1.4;
-      const l = Math.max(0, tLife[i]);
-      tCol.set([0.39 * l, 0.82 * l, 0.78 * l], i * 3);
+      const l = tLife[i] = Math.max(0, tLife[i] - dt * 1.5), q = l * l;
+      tCol[i * 3] = 0.30 * q; tCol[i * 3 + 1] = 0.72 * q; tCol[i * 3 + 2] = 0.70 * q;
     }
     tGeo.attributes.position.needsUpdate = true; tGeo.attributes.color.needsUpdate = true;
 
     // Camera
-    const panelOpen = !!selected;
-    if (selected && worlds[selected]) {
-      worldPos(selected, wantLook);
-      tmp2.set(wantLook.x, 0, wantLook.z).normalize();
-      // Step sideways (screen right) as well as out: by parallax the far star then slides right,
-      // behind the panel, instead of sitting behind the name in the top left.
-      const ox = tmp2.x, oz = tmp2.z, side = portrait ? 0 : 5;
-      wantPos.copy(wantLook).addScaledVector(tmp2, portrait ? 11 : 9).add(tmp2.set(oz * side, portrait ? 3.2 : 2.2, -ox * side));
+    if (worlds[selected]) {
+      closeUp(selected); worldPos(selected, wantLook);
+      const r = worlds[selected].size * bodyScale;
+      wantPos.copy(wantLook).addScaledVector(camDir, (portrait ? 9 : 7.6) * Math.max(r, 1) * (selected === 'reposcout' ? 1.3 : 1)).addScaledVector(UP, selected === 'reposcout' ? 3.4 : 2.0);
     } else if (selected === 'ship') {
       wantLook.copy(shipPos);
-      wantPos.copy(shipPos).add(tmp2.set(3.6, 2.2, 4.6).multiplyScalar(portrait ? 1.5 : 1));
+      wantPos.copy(shipPos).add(tmp2.set(Math.cos(angle) * 5.6, 2.0, Math.sin(angle) * 5.6).multiplyScalar(portrait ? 1.5 : 1));
     } else if (selected === 'about') {
-      wantLook.set(0, 0, 0);
-      wantPos.set(0, 4.5, portrait ? 15 : 11);
+      wantLook.set(0, 0, 0); wantPos.set(Math.cos(angle) * (portrait ? 17 : 12.5), 4.5, Math.sin(angle) * (portrait ? 17 : 12.5));
     } else overview();
     // Flights answer a click, so they play even with reduced motion; only ambient motion stops
-    const k = Math.min(1, dt * 2.2);
-    const wantFov = selected ? 26 : 40;
+    const k = ease(2.4, dt), wantFov = selected ? 28 : 40;
     if (fly) {
-      // Eased flight: slow start, quick middle, gentle landing, with a slight lens zoom
-      fly.t = Math.min(1, fly.t + dt / (selected ? 2.2 : 1.5));
-      const e = fly.t < 0.5 ? 4 * fly.t * fly.t * fly.t : 1 - Math.pow(-2 * fly.t + 2, 3) / 2;
-      camPos.copy(fly.p).lerp(wantPos, e);
-      camLook.copy(fly.l).lerp(wantLook, e);
+      fly.t = Math.min(1, fly.t + dt / fly.d);
+      const e = fly.t < 0.5 ? 8 * Math.pow(fly.t, 4) : 1 - Math.pow(-2 * fly.t + 2, 4) / 2;
+      camPos.lerpVectors(fly.p, wantPos, e); camLook.lerpVectors(fly.l, wantLook, e);
+      const near = camPos.length(); if (near < 5 && near > 0.01) camPos.multiplyScalar(5 / near);   // never through the star
       camera.fov = fly.f + (wantFov - fly.f) * e;
       if (fly.t >= 1) fly = null;
     } else {
-      camPos.lerp(wantPos, k); camLook.lerp(wantLook, k);
-      camera.fov += (wantFov - camera.fov) * k;
+      // Ride along with the subject; anything slower trails behind it and looks like jitter
+      const kk = selected ? ease(8, dt) : k;
+      camPos.lerp(wantPos, kk); camLook.lerp(wantLook, kk); camera.fov += (wantFov - camera.fov) * k;
     }
-    camera.updateProjectionMatrix();
     camera.position.copy(camPos); camera.lookAt(camLook);
 
     // Keep the subject clear of the panel: shift the view instead of the camera
-    const wantX = panelOpen && !portrait ? W * 0.17 : 0;
-    const wantY = panelOpen && portrait ? H * 0.15 : 0;
-    off.x += (wantX - off.x) * k; off.y += (wantY - off.y) * k;
+    const wantX = selected && !portrait ? W * 0.12 : 0, wantY = selected && portrait ? H * 0.17 : 0;
+    off.x += (wantX - off.x) * ease(3.2, dt); off.y += (wantY - off.y) * ease(3.2, dt);
     if (Math.abs(off.x) > 0.5 || Math.abs(off.y) > 0.5) camera.setViewOffset(W, H, off.x, off.y, W, H);
-    else camera.clearViewOffset();
-
-    if (composer) composer.render(); else renderer.render(scene, camera);
-    requestAnimationFrame(frame);
+    else { camera.clearViewOffset(); camera.updateProjectionMatrix(); }
+    camera.updateMatrixWorld();
+    if (!selected || fly) placeLabels();
   }
-  overview(); camPos.copy(wantPos); camLook.copy(wantLook);
-  frame();
+  function frame(now) {
+    requestAnimationFrame(frame);
+    quality(now);
+    const dt = last ? Math.min((now - last) / 1000, 0.05) : 1 / 60; last = now;
+    if (dirty) resize();
+    step(dt);
+    renderer.render(scene, camera);
+  }
+
+  // Opening: the camera eases back from the star to show the whole system
+  overview(); camLook.copy(wantLook); camPos.copy(wantPos);
+  if (selected) onSelect();
+  else if (!reduce) { camPos.set(-7, 5, 13); camLook.set(0, 0, 0); fly = { t: 0, p: camPos.clone(), l: camLook.clone(), f: 40, d: 2.6 }; }
+  step(0);
+  // Compile the shaders before the first frame so the opening does not stutter
+  const ready = Promise.all([...loading, renderer.compileAsync(scene, camera).catch(() => {})]);
+  Promise.race([ready, new Promise(r => setTimeout(r, 4000))]).then(() => { requestAnimationFrame(t => { frame(t); document.body.classList.add('ready'); }); });
 })();
 </script>
 </body>
