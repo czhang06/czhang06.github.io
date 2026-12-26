@@ -19,6 +19,11 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Chakra+Petch:wght@500;600&family=Public+Sans:wght@400;600&display=swap"></noscript>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js" crossorigin>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.min.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/geometries/RoundedBoxGeometry.js" crossorigin>
+<link rel="modulepreload" href="models.js">
+<link rel="preload" as="image" href="sky/nebula.webp" crossorigin>
+<link rel="preload" as="image" href="sky/star.webp" crossorigin>
 <style>
 /* Layout: the whole screen is a small star system. Four worlds orbit a star, one per project,
    and my ship (Deep Space's generator) flies to whichever world you pick. The name sits top left,
@@ -206,7 +211,7 @@ body.focus .id::before { opacity: 1; }
 // On failure THREE stays null and the page falls back to the dock and panels without the 3D scene.
 let THREE = null;
 try {
-  const mods = await Promise.all([import('three'), import('three/addons/utils/BufferGeometryUtils.js')]);
+  const mods = await Promise.all([import('three'), import('three/addons/utils/BufferGeometryUtils.js'), import('./models.js')]);
   THREE = Object.assign({}, ...mods);
 } catch (e) { THREE = null; }
 
@@ -253,7 +258,7 @@ try {
 
   // Open-source PRs. The list is rebuilt daily by github.com/czhang06/czhang06 (scripts/build_cards.py);
   // this copy is the fallback if that fetch fails.
-  let rebuildShip = () => {}, buildMoons = () => {};
+  let rebuildShip = () => {};
   let PRS = [
     { repo: 'apache/datafusion', project: 'Apache DataFusion', number: 27802, status: 'merged', url: 'https://github.com/apache/datafusion/pull/27802', title: '`ORDER BY` on a SELECT alias sorted by the wrong column when the alias reused an input column name' },
     { repo: 'apache/airflow', project: 'Apache Airflow', number: 76970, status: 'open', url: 'https://github.com/apache/airflow/pull/76970', title: 'N+1 queries for pending human-in-the-loop actions in the UI Dags endpoint → one eager-loaded query' },
@@ -265,7 +270,7 @@ try {
     .replace(/`([^`]+)`/g, '<code>$1</code>');
   fetch('https://raw.githubusercontent.com/czhang06/czhang06/main/assets/oss.json', { cache: 'no-cache' })
     .then(r => r.ok ? r.json() : Promise.reject(r.status))
-    .then(list => { if (Array.isArray(list) && list.length) { PRS = list; buildMoons(); if (selected === 'airflow') renderPanel(); } })
+    .then(list => { if (Array.isArray(list) && list.length) { PRS = list; if (selected === 'airflow') renderPanel(); } })
     .catch(() => {});
 
   const app = document.getElementById('app');
@@ -289,7 +294,7 @@ try {
       const merged = PRS.filter(r => r.status === 'merged').length;
       const projects = new Set(PRS.map(r => r.repo)).size;
       stat = '<div class="stat"><b>' + PRS.length + '</b><span>pull requests to ' + projects + ' Apache projects' +
-        (merged ? ', ' + merged + ' merged' : ', in review') + '. Each one is a moon.</span></div>';
+        (merged ? ', ' + merged + ' merged' : ', in review') + '</span></div>';
     } else stat = '<div class="stat"><b>' + p.stat + '</b><span>' + p.statWhat + '</span></div>';
     const prList = p.prs ? '<ul class="prs">' + PRS.map(r =>
       '<li><a href="' + r.url + '"><span class="pr-head">' + esc(r.project) + ' <span class="num">#' + r.number + '</span>' +
@@ -325,7 +330,7 @@ try {
   if (!THREE) return fallback();
   let renderer;
   // One direct pass with the browser's own antialiasing. There is no post-processing: the glow is sprites and
-  // atmosphere shells, and everything noisy (nebula, planet surfaces) is painted once at load, not every frame.
+  // atmosphere shells, and everything noisy (nebula, model surfaces) is painted once at load, not every frame.
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { return fallback(); }
   function fallback() {
     const d = document.createElement('div'); d.className = 'nogl';
@@ -342,18 +347,18 @@ try {
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 600);
   const TAN = Math.tan(THREE.MathUtils.degToRad(20));
 
-  // Lights for the ship and moons; the planets light themselves from the star in their own shader
-  scene.add(new THREE.HemisphereLight(0xc3cde8, 0x141a2c, 0.75));
-  scene.add(new THREE.PointLight(0xffd9ac, 42, 0, 1.3));
+  // The star lights everything from the middle; a key light rides with the camera so whatever you visit is well lit
+  scene.add(new THREE.HemisphereLight(0xd3dcf5, 0x2a3252, 1.15));
+  scene.add(new THREE.PointLight(0xffc88a, 26, 0, 1.3));
   const rim = new THREE.DirectionalLight(0x8fa8e8, 0.7); rim.position.set(-16, 7, -20); scene.add(rim);
-  const key = new THREE.DirectionalLight(0xdfe6ff, 0.9); key.position.set(6, 12, 18); scene.add(key);
+  const key = new THREE.DirectionalLight(0xffe2c0, 1.7); key.position.set(-5, 5, 5); key.target.position.set(0, 0, -1); camera.add(key, key.target); scene.add(camera);
 
-  // ---- Surfaces: painted ahead of time by tools/paint.html ----
+  // ---- Sky and star: painted ahead of time by tools/paint.html ----
   const loader = new THREE.TextureLoader(), loading = [];
   function image(name, data) {
     const t = new THREE.Texture(); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
     if (!data) t.colorSpace = THREE.SRGBColorSpace;
-    loading.push(loader.loadAsync('planets/' + name + '.webp').then(l => { t.image = l.image; t.needsUpdate = true; }).catch(() => {}));
+    loading.push(loader.loadAsync('sky/' + name + '.webp').then(l => { t.image = l.image; t.needsUpdate = true; }).catch(() => {}));
     return t;
   }
   const sky = image('nebula'); sky.mapping = THREE.EquirectangularReflectionMapping;
@@ -432,22 +437,19 @@ try {
   const corona = sprite(0xffa04a, 8.2, 0.55); scene.add(corona);
   scene.add(sprite(0xff7a30, 17, 0.14));
 
-  // ---- The planets ----
+  // ---- One model per project, each on its own orbit ----
   const system = new THREE.Group(); scene.add(system);
+  // size is the model's radius. All share one speed, so neighbours keep their distance and never overlap.
   const WORLDS = [
-    { id: 'airflow', r: 5.8, size: 1.0, speed: 0.10, a: 0.6, color: 0x63d2c6, tilt: 0.05, spin: 0.10, lean: 0.35, relief: true },
-    { id: 'reposcout', r: 8.8, size: 1.02, speed: 0.075, a: 2.75, color: 0xa08bff, tilt: -0.04, spin: 0.14, lean: 0.42 },
-    { id: 'learnio', r: 11.8, size: 0.88, speed: 0.058, a: 5.55, color: 0xf2c14e, tilt: 0.03, spin: 0.08, lean: 0.15, relief: true },
-    { id: 'propscout', r: 14.9, size: 1.38, speed: 0.045, a: 4.0, color: 0xff8a70, tilt: -0.03, spin: 0.16, lean: -0.2 }
+    { id: 'airflow', r: 5.8, size: 1.45, speed: 0.05, a: 0.6, color: 0x63d2c6, tilt: 0.05 },
+    { id: 'reposcout', r: 8.8, size: 1.45, speed: 0.05, a: 2.75, color: 0xa08bff, tilt: -0.04 },
+    { id: 'learnio', r: 11.8, size: 1.35, speed: 0.05, a: 5.55, color: 0xf2c14e, tilt: 0.03 },
+    { id: 'propscout', r: 14.9, size: 1.85, speed: 0.05, a: 4.0, color: 0xff8a70, tilt: -0.03 }
   ];
-  const BALL = new THREE.SphereGeometry(1, 64, 40);
-  const WORLD_VERT = `
-    varying vec2 vUv; varying vec3 vN; varying vec3 vW;
-    void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
   const worlds = {};
   WORLDS.forEach(w => {
     const plane = new THREE.Group(); plane.rotation.x = w.tilt; system.add(plane);
-    // Orbit line: brightest just behind the planet and fading back along the path. The line turns with the planet.
+    // Orbit line: brightest just behind the model and fading back along the path. The line turns with it.
     const N = 256, pts = new Float32Array((N + 1) * 3), cols = new Float32Array((N + 1) * 4), c = new THREE.Color(w.color);
     for (let i = 0; i <= N; i++) {
       const t = -i / N * Math.PI * 2, k = 0.16 + 0.84 * Math.pow(1 - i / N, 3);
@@ -459,86 +461,10 @@ try {
     plane.add(ring);
 
     const body = new THREE.Group(); plane.add(body);
-    const holder = new THREE.Group(); holder.rotation.z = w.lean; body.add(holder);
-    const atmo = { value: c.clone() }, lit = { value: 0 };
-    const ball = new THREE.Mesh(BALL, new THREE.ShaderMaterial({
-      uniforms: { map: { value: image(w.id) }, relief: { value: w.relief ? image(w.id + '-normal', true) : null }, uAtmo: atmo, uLit: lit },
-      defines: w.relief ? { RELIEF: 1 } : {},
-      vertexShader: WORLD_VERT,
-      fragmentShader: `
-        uniform sampler2D map; uniform sampler2D relief; uniform vec3 uAtmo; uniform float uLit; uniform mat4 modelMatrix;
-        varying vec2 vUv; varying vec3 vN; varying vec3 vW;
-        void main() {
-          vec4 t = texture2D(map, vUv);
-          vec3 G = normalize(vN), N = G, L = normalize(-vW), V = normalize(cameraPosition - vW);   // the star is at the origin
-          #ifdef RELIEF
-            N = normalize(mat3(modelMatrix) * (texture2D(relief, vUv).xyz * 2.0 - 1.0));
-          #endif
-          float day = clamp((dot(N, L) + 0.10) / 1.10, 0.0, 1.0);
-          float f = pow(1.0 - max(dot(G, V), 0.0), 3.0);
-          vec3 c = t.rgb * (vec3(1.0, 0.94, 0.85) * day * 1.65 + vec3(0.040, 0.050, 0.095) + vec3(0.10, 0.12, 0.17) * max(dot(N, V), 0.0));
-          c += uAtmo * f * (0.08 + 0.70 * smoothstep(-0.35, 0.55, dot(G, L)));
-          gl_FragColor = vec4(c, 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }`
-    }));
-    ball.scale.setScalar(w.size); holder.add(ball);
-    // Atmosphere: a thin glow outside the edge, strongest on the lit side
-    const air = new THREE.Mesh(BALL, new THREE.ShaderMaterial({
-      uniforms: { uAtmo: atmo, uLit: lit }, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: WORLD_VERT,
-      fragmentShader: `
-        uniform vec3 uAtmo; uniform float uLit; varying vec3 vN; varying vec3 vW;
-        void main() {
-          vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
-          float a = pow(clamp(-dot(N, V) / 0.46, 0.0, 1.0), 2.4);
-          float s = smoothstep(-0.55, 0.65, dot(N, normalize(-vW)));
-          gl_FragColor = vec4(uAtmo * a * (0.03 + 0.42 * s) * (1.0 + 0.5 * uLit), 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }`
-    }));
-    air.scale.setScalar(w.size * 1.12); holder.add(air);
-    worlds[w.id] = Object.assign({}, w, { ring, body, holder, ball, lit, extra: 0 });
+    const holder = new THREE.Group(); body.add(holder);
+    const { model, tick } = THREE.buildModel(w.id, w.size); holder.add(model);
+    worlds[w.id] = Object.assign({}, w, { ring, body, holder, model, tick, base: model.scale.x, extra: 0, face: 0, lit: 0, grow: selected ? 1 : 1.45 });
   });
-
-  // RepoScout's ring, with the planet's shadow falling across it
-  const ringCentre = { value: new THREE.Vector3() }, ringRadius = { value: 1 };
-  {
-    const o = worlds.reposcout, disc = new THREE.Mesh(new THREE.RingGeometry(o.size * 1.42, o.size * 2.35, 128, 1), new THREE.ShaderMaterial({
-      uniforms: { uC: ringCentre, uR: ringRadius }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
-      vertexShader: 'varying float vR; varying vec3 vW; void main() { vR = length(position.xy); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `
-        uniform vec3 uC; uniform float uR; varying float vR; varying vec3 vW;
-        void main() {
-          float r = (vR / ${o.size.toFixed(2)} - 1.42) / 0.93;
-          float bands = 0.62 + 0.22 * sin(r * 23.0) + 0.14 * sin(r * 51.0 + 1.3);
-          float a = smoothstep(0.0, 0.05, r) * smoothstep(1.0, 0.90, r) * bands;
-          a *= 1.0 - 0.9 * smoothstep(0.035, 0.015, abs(r - 0.62));                  // the gap
-          vec3 L = normalize(-vW), q = uC - vW; float t = dot(q, L);
-          float shade = t > 0.0 ? smoothstep(uR * 0.92, uR * 1.06, length(q - L * t)) : 1.0;
-          gl_FragColor = vec4(mix(vec3(0.46, 0.38, 0.78), vec3(0.95, 0.86, 0.92), r) * (0.07 + 1.05 * shade), a * 0.85);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }`
-    }));
-    disc.rotation.x = -Math.PI / 2; o.holder.add(disc);
-  }
-
-  // Open source gets one moon per pull request; merged ones are violet, like the label in the panel
-  const moons = new THREE.Group(); worlds.airflow.body.add(moons);
-  const MOON = new THREE.IcosahedronGeometry(0.13, 3);
-  const moonMat = { merged: new THREE.MeshStandardMaterial({ color: 0xb6a6ff, roughness: 0.8 }), open: new THREE.MeshStandardMaterial({ color: 0x8a93a8, roughness: 0.95 }) };
-  buildMoons = function () {
-    moons.clear();
-    PRS.slice(0, 8).forEach((r, i, all) => {
-      const m = new THREE.Mesh(MOON, r.status === 'merged' ? moonMat.merged : moonMat.open);
-      m.userData = { a: i / all.length * Math.PI * 2, r: 1.55 + (i % 3) * 0.24, s: 0.42 - (i % 3) * 0.07 };
-      moons.add(m);
-    });
-  };
-  buildMoons();
 
   // ---- The ship: a web version of Deep Space's seeded generator ----
   const mats = {
@@ -607,7 +533,7 @@ try {
       const f = mesh(new THREE.CircleGeometry(0.62, 16), mats.thrust, x, 0, -1.16); f.rotation.y = Math.PI; s.add(f); parts += 2;
     }
     shipParts = parts;
-    return fit(weld(s), 1.4);
+    return fit(weld(s), 1.2);
   }
   const ship = new THREE.Group(); scene.add(ship);
   const shipModel = new THREE.Group(); ship.add(shipModel);
@@ -642,9 +568,8 @@ try {
     renderer.setPixelRatio(ratio); pxScale.value = ratio;
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
-    portrait = W < 720; bodyScale = portrait ? 1.35 : 1;
+    portrait = W < 720; bodyScale = portrait ? 1.25 : 1;
     WORLDS.forEach(w => worlds[w.id].holder.scale.setScalar(bodyScale));
-    moons.scale.setScalar(bodyScale); ringRadius.value = worlds.reposcout.size * bodyScale;
   }
   // Resizing clears the canvas, so it waits for the next frame, which draws straight after. No flash.
   new ResizeObserver(() => { dirty = true; }).observe(app); resize();
@@ -655,7 +580,7 @@ try {
   const off = { x: 0, y: 0 };
   let fly = null, side = 1;
   function worldPos(id, out) { return worlds[id].body.getWorldPosition(out); }
-  // A close-up looks from beside the planet, a little toward the star, so about two thirds of the face is lit.
+  // A close-up looks from beside the model, a little toward the star, so about two thirds of the face is lit.
   function closeUp(id) {
     worldPos(id, tmp); tmp.y = 0; tmp.normalize();                    // outward from the star
     camDir.set(-tmp.z * side, 0, tmp.x * side).multiplyScalar(0.92).addScaledVector(tmp, -0.38).normalize();
@@ -667,7 +592,7 @@ try {
     for (let i = 0; i < 16; i++) {
       const a = i / 16 * Math.PI * 2, from = new THREE.Vector3(at.x + Math.cos(a) * dist, at.y + height, at.z + Math.sin(a) * dist), look = at.clone().sub(from);
       let score = 9;
-      for (const w of WORLDS) { const v = worldPos(w.id, away).clone().sub(from); score = Math.min(score, v.angleTo(look) - Math.atan(w.size * 1.6 / v.length())); }
+      for (const w of WORLDS) { const v = worldPos(w.id, away).clone().sub(from); score = Math.min(score, v.angleTo(look) - Math.atan(w.size / v.length())); }
       if (at.lengthSq() > 1 && Math.abs(Math.cos(a) * fwd.x + Math.sin(a) * fwd.z) > 0.72) continue;   // show the ship from the side, not nose-on
       if (at.lengthSq() > 1) { const v = from.clone().negate(); score = Math.min(score, v.angleTo(look) - Math.atan(2.4 / v.length())); }   // and the star, when looking at the ship
       if (score > bestScore) { bestScore = score; best = a; }
@@ -677,7 +602,7 @@ try {
   onSelect = () => {
     if (selected === 'about') angle = openAngle(tmp.set(0, 0, 0).clone(), 12.5, 4.5);
     if (selected === 'ship') angle = openAngle(shipPos.clone(), 5.6, 2);
-    if (worlds[selected]) {      // approach from whichever side has no other planet close behind this one
+    if (worlds[selected]) {      // approach from whichever side has no other model close behind this one
       const clear = [1, -1].map(sd => {
         side = sd; closeUp(selected); const at = worldPos(selected, new THREE.Vector3());
         const from = at.clone().addScaledVector(camDir, 8);
@@ -688,7 +613,7 @@ try {
     fly = { t: 0, p: camPos.clone(), l: camLook.clone(), f: camera.fov, d: selected ? 1.9 : 1.5 };
   };
   function overview() {
-    const R = 16.8;                       // outer orbit plus the planet's size
+    const R = 16.8;                       // outer orbit plus the model's size
     const elev = portrait ? 1.05 : 0.50;  // steeper on narrow screens so the system fits
     const hFit = R / (TAN * camera.aspect), vFit = (R * Math.sin(elev) + 3.2) / TAN;
     const d = Math.max(hFit, vFit) * 1.05;
@@ -696,21 +621,21 @@ try {
     wantLook.set(0, portrait ? -1.6 : -1.2, 0);
   }
 
-  // ---- Ship movement: patrols near the star, flies to the chosen planet ----
+  // ---- Ship movement: patrols near the star, flies to the chosen model ----
   const shipPos = new THREE.Vector3(3.8, 0.6, 0), shipVel = new THREE.Vector3(0, 0, 1), fwd = new THREE.Vector3(0, 0, 1);
   ship.position.copy(shipPos);
   let patrol = 0;
   function shipGoal(out) {
     if (!worlds[selected]) return null;
     closeUp(selected); worldPos(selected, out);
-    const r = worlds[selected].size * bodyScale;   // beside the planet, on the side away from the panel
-    return out.addScaledVector(camRight, portrait ? r * 0.55 : -(r + 0.55)).addScaledVector(camDir, portrait ? r : 0.9).addScaledVector(UP, portrait ? 0 : -r * 0.62);
+    const r = worlds[selected].size * bodyScale;   // beside the model, on the side away from the panel
+    return out.addScaledVector(camRight, portrait ? r * 0.55 : -(r + 0.30)).addScaledVector(camDir, portrait ? r : 0.6).addScaledVector(UP, portrait ? 0 : -r * 0.42);
   }
 
   // ---- Picking: compare the pointer with where each thing is on screen. No raycasts. ----
   const TARGETS = [...WORLDS.map(w => w.id), 'ship', 'about'];
   function targetPos(id, out) { return id === 'about' ? out.set(0, 0, 0) : id === 'ship' ? out.copy(shipPos) : worldPos(id, out); }
-  function targetRadius(id) { return id === 'about' ? 1.6 : id === 'ship' ? 0.8 : worlds[id].size * bodyScale; }
+  function targetRadius(id) { return id === 'about' ? 1.6 : id === 'ship' ? 0.8 : worlds[id].size * worlds[id].grow * bodyScale * 0.85; }
   let hovered = '', down = null;
   function pick(e) {
     const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
@@ -744,14 +669,14 @@ try {
   canvas.addEventListener('pointercancel', () => { down = null; });
   canvas.addEventListener('pointerleave', () => { if (!down) hover(''); });
 
-  // Names beside the planets in the overview. They only ever move by transform.
+  // Names beside the models in the overview. They only ever move by transform.
   const labels = WORLDS.map(w => {
     const el = document.createElement('span'); el.textContent = PLACES[w.id].name; el.setAttribute('aria-hidden', 'true');
     document.getElementById('labels').append(el); return { id: w.id, el };
   });
   function placeLabels() {
     for (const l of labels) {
-      const dist = worldPos(l.id, tmp).distanceTo(camera.position), rad = worlds[l.id].size * bodyScale / (dist * TAN) * H / 2;
+      const dist = worldPos(l.id, tmp).distanceTo(camera.position), rad = worlds[l.id].size * worlds[l.id].grow * bodyScale * 0.62 / (dist * TAN) * H / 2;
       tmp.project(camera);
       l.el.style.transform = 'translate3d(' + ((tmp.x + 1) / 2 * W).toFixed(1) + 'px,' + ((1 - tmp.y) / 2 * H + rad * 1.25 + 8).toFixed(1) + 'px,0) translateX(-50%)';
     }
@@ -779,17 +704,17 @@ try {
       w.a += w.speed * dt * pace;
       o.body.position.set(Math.cos(w.a) * w.r, 0, Math.sin(w.a) * w.r);
       o.ring.rotation.y = -w.a;
-      o.ball.rotation.y = (reduce ? 0 : time * w.spin) + o.extra;
+      // Turn the front toward the viewer, with a slow sway so the depth shows
+      const want = selected === w.id ? Math.atan2(camDir.x, camDir.z) : 0, turn = Math.atan2(Math.sin(want - o.face), Math.cos(want - o.face));
+      o.face += turn * ease(3, dt);
+      o.model.rotation.y = o.face + o.extra - 0.25 + (reduce ? 0 : Math.sin(time * 0.45 + w.r) * 0.38);
+      if (!reduce) o.tick(time, dt);
       const lit = selected === w.id || (!selected && hovered === w.id);
       o.ring.material.opacity += ((selected ? 0.07 : lit ? 0.95 : 0.6) - o.ring.material.opacity) * e10;
-      o.lit.value += ((lit ? 1 : 0) - o.lit.value) * e10;
-    }
-    for (const m of moons.children) {
-      const u = m.userData; if (!reduce) u.a += u.s * dt;
-      m.position.set(Math.cos(u.a) * u.r, Math.sin(u.a) * u.r * 0.28, Math.sin(u.a) * u.r);
+      o.lit += ((hovered === w.id && !selected ? 1 : 0) - o.lit) * e10; o.grow += ((selected ? 1 : 1.45) - o.grow) * ease(2.6, dt);   // larger in the full view, where they are far away
+      o.model.scale.setScalar(o.base * o.grow * (1 + o.lit * 0.1));
     }
     system.updateMatrixWorld(true);
-    worldPos('reposcout', ringCentre.value);
     if (!reduce) { sunTime.value += dt; bgTime.value += dt; corona.material.opacity = 0.55 + Math.sin(time * 0.9) * 0.04; }
 
     // Ship
@@ -839,7 +764,7 @@ try {
     if (worlds[selected]) {
       closeUp(selected); worldPos(selected, wantLook);
       const r = worlds[selected].size * bodyScale;
-      wantPos.copy(wantLook).addScaledVector(camDir, (portrait ? 9 : 7.6) * Math.max(r, 1) * (selected === 'reposcout' ? 1.3 : 1)).addScaledVector(UP, selected === 'reposcout' ? 3.4 : 2.0);
+      wantPos.copy(wantLook).addScaledVector(camDir, (portrait ? 9.8 : 5.6) * r).addScaledVector(UP, r * 1.7);
     } else if (selected === 'ship') {
       wantLook.copy(shipPos);
       wantPos.copy(shipPos).add(tmp2.set(Math.cos(angle) * 5.6, 2.0, Math.sin(angle) * 5.6).multiplyScalar(portrait ? 1.5 : 1));
@@ -863,7 +788,7 @@ try {
     camera.position.copy(camPos); camera.lookAt(camLook);
 
     // Keep the subject clear of the panel: shift the view instead of the camera
-    const wantX = selected && !portrait ? W * 0.12 : 0, wantY = selected && portrait ? H * 0.17 : 0;
+    const wantX = selected && !portrait ? W * 0.12 : 0, wantY = selected && portrait ? H * 0.19 : 0;
     off.x += (wantX - off.x) * ease(3.2, dt); off.y += (wantY - off.y) * ease(3.2, dt);
     if (Math.abs(off.x) > 0.5 || Math.abs(off.y) > 0.5) camera.setViewOffset(W, H, off.x, off.y, W, H);
     else { camera.clearViewOffset(); camera.updateProjectionMatrix(); }
