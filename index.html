@@ -226,8 +226,8 @@ try {
     },
     reposcout: {
       name: 'RepoScout', kind: 'Personal project · LangGraph, Claude API',
-      stat: '90%', statWhat: 'of answers cite a file the real fix changed, vs 79% for plain RAG',
-      text: 'Ask a question about a big codebase and RepoScout answers with file and line citations. I tested it on 300 questions built from real Airflow bug fixes. Hybrid search beat both vector and keyword search, and I dropped two rerankers that were 11 to 60x slower and less accurate.',
+      stat: '90%', statWhat: 'of Airflow answers cite a file the real fix changed, vs 79% for plain RAG',
+      text: 'Ask a question about a large Python codebase and RepoScout answers with file and line citations. I tested it on 600 questions built from real bug fixes in Airflow and pandas. On both, the agent cited the right file more often than plain RAG (pandas: 92% vs 76%), and I dropped two rerankers that were 11 to 60x slower and less accurate.',
       links: [['Eval dashboard', 'https://czhang06.github.io/reposcout/'], ['Code', 'https://github.com/czhang06/reposcout']]
     },
     learnio: {
